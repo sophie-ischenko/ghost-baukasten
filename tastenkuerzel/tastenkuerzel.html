@@ -1,0 +1,113 @@
+<!-- ANFANG Tastenkürzel. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --kb-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --kb-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --kb-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --kb-text: #1c1c1f;
+    --kb-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --kb-knopf: #1c1c1f;
+    --kb-knopf-text: #ffffff;
+    --kb-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --kb-marker: #fff3bf;
+    --kb-rund: 12px;            /* Rundung der Ecken */
+    --kb-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  kbd.kb-kombi { font: inherit; white-space: nowrap; }
+  kbd.kb {
+    display: inline-block; box-sizing: border-box; min-width: 1.8em; margin: 0 0.06em; padding: 0.05em 0.45em 0.1em;
+    border: 0; border-radius: 6px; background: var(--kb-karte); color: var(--kb-text);
+    box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kb-text) 22%, transparent), 0 0 0 1px color-mix(in srgb, var(--kb-text) 35%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82em; font-weight: 600;
+    line-height: 1.45; text-align: center; vertical-align: 0.08em;
+  }
+  .kb-plus { margin: 0 0.12em; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['tastenkuerzel']) return;
+  DA['tastenkuerzel'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Diese Tasten werden auch allein erkannt, zum Beispiel [Enter]. Buchstaben nur in Kombination wie [Strg]+[C]:
+    einzeln: ['strg', 'ctrl', 'alt', 'altgr', 'shift', 'umschalt', 'cmd', 'command', '⌘', 'option', '⌥', 'win',
+      'enter', 'eingabe', 'return', 'esc', 'tab', 'entf', 'del', 'delete', 'backspace', 'rücktaste',
+      'leertaste', 'space', 'pos1', 'home', 'ende', 'end', 'bild auf', 'bild ab', 'page up', 'page down',
+      '↑', '↓', '←', '→'],
+    // In diesen Elementen wird nichts ersetzt:
+    ausnahmen: 'a, button, code, pre, kbd, h1, h2, h3, h4, h5, h6, script, style, textarea, iframe, [data-gb]'
+  };
+
+  /* TASTENKÜRZEL
+     [Strg]+[C] wird zu zwei gezeichneten Tasten. Einzelne Tasten in eckigen Klammern
+     werden nur umgewandelt, wenn sie in der Liste einzeln stehen. So bleiben [1] für
+     Fußnoten und Einschübe wie [sic] unberührt. */
+
+  var MUSTER = /\[([^\[\]\n]{1,20})\](?:\s*\+\s*\[([^\[\]\n]{1,20})\])*/g;
+
+  function istTaste(name) {
+    var klein = name.trim().toLowerCase();
+    return CONFIG.einzeln.indexOf(klein) > -1 || /^f\d{1,2}$/.test(klein);
+  }
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      var walker = document.createTreeWalker(bereich, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (knoten) {
+          if (knoten.parentElement.closest(CONFIG.ausnahmen)) return NodeFilter.FILTER_REJECT;
+          return knoten.nodeValue.indexOf('[') > -1 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        }
+      });
+      var liste = [];
+      while (walker.nextNode()) liste.push(walker.currentNode);
+      liste.forEach(ersetze);
+    });
+  }
+
+  function ersetze(knoten) {
+    var text = knoten.nodeValue;
+    var fragment = document.createDocumentFragment();
+    var position = 0;
+    text.replace(MUSTER, function (ganz, erste, _zweite, stelle) {
+      var tasten = ganz.slice(1, -1).split(/\]\s*\+\s*\[/);
+      if (tasten.length === 1 && !istTaste(tasten[0])) return ganz;
+      fragment.append(text.slice(position, stelle), baue(tasten));
+      position = stelle + ganz.length;
+      return ganz;
+    });
+    if (!position) return;
+    fragment.append(text.slice(position));
+    knoten.replaceWith(fragment);
+  }
+
+  function baue(tasten) {
+    var kombi = document.createElement('kbd');
+    kombi.className = 'kb-kombi';
+    kombi.setAttribute('data-gb', '');
+    tasten.forEach(function (name, i) {
+      if (i) {
+        var plus = document.createElement('span');
+        plus.className = 'kb-plus';
+        plus.textContent = '+';
+        kombi.append(plus);
+      }
+      var taste = document.createElement('kbd');
+      taste.className = 'kb';
+      taste.textContent = name.trim();
+      kombi.append(taste);
+    });
+    return kombi;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Tastenkürzel -->

@@ -18,6 +18,12 @@ Kleine Helfer für [Ghost](https://ghost.org), die du ohne Programmieren in dein
 | [Entscheidungshilfe](entscheidungshilfe/) | Ein paar Fragen zum Durchklicken mit Ergebnis | HTML-Karte |
 | [Bild-Zoom](bild-zoom/) | Bilder im Beitrag groß antippen | Site footer |
 | [Glossar](glossar/) | Erklärt Fachwörter direkt im Text | Site footer |
+| [Frag-mich-Knopf](frag-mich/) | Lädt am Ende des Beitrags ein, per Mail nachzufragen | Site footer |
+| [Noch einer](noch-einer/) | Führt zu einem zufälligen anderen Beitrag derselben Rubrik | Site footer |
+| [Codeblöcke](codebloecke/) | Kopierknopf für Code, auf Wunsch mit Dateiname darüber | Site footer |
+| [Vorher und Nachher](vorher-nachher/) | Zwei Bilder werden zum Vergleich mit Schieberegler | Site footer oder einzelner Beitrag |
+| [Tastenkürzel](tastenkuerzel/) | Aus [Strg]+[C] werden gezeichnete Tasten | Site footer oder einzelner Beitrag |
+| [Varianten](varianten/) | Abschnitte wie macOS und Windows werden zu Reitern | Site footer oder einzelner Beitrag |
 
 ## Einbauen
 
@@ -59,7 +65,17 @@ Gut zu wissen:
 - **Nach dem Einfügen sind zwei Helfer stumm.** Meistens fehlt einem Block das Ende. Nimm den letzten wieder heraus und kopiere ihn neu, am besten mit dem Knopf „Copy raw file“ über der Datei.
 - **Keine Textverarbeitung dazwischen.** Word und ähnliche Programme verändern Anführungszeichen, und der Code funktioniert danach nicht mehr.
 
-Brauchst du viele Helfer, nimm `baukasten-komplett.html`. Darin stecken alle außer der Entscheidungshilfe und dem Glossar, und die Farben stellst du nur einmal ein. Entferne dann die einzelnen Blöcke.
+### Alles auf einmal
+
+Brauchst du viele Helfer, nimm `baukasten-komplett.html`. Farben und Textbereich stellst du dort nur einmal ein. Entferne dann die einzelnen Blöcke. Für den Frag-mich-Knopf trägst du im Block EINSTELLUNGEN noch deine Mailadresse ein. Der Code ist in dieser Datei verkleinert, lesbar steht er in den Ordnern der Helfer.
+
+Nicht enthalten sind die Entscheidungshilfe und das Glossar sowie die drei Helfer, die meist nur ein einzelner Beitrag braucht. Das sind Vorher und Nachher, Tastenkürzel und Varianten.
+
+### Nur in einem Beitrag
+
+*Ghost stores at most 65,535 characters per code injection field. Helpers you need in one post only go into that post: Post settings, Code injection, Post footer.*
+
+Ghost nimmt in jedem Feld höchstens 65.535 Zeichen an. Alle Helfer zusammen passen dort nicht hinein. Was nur ein Beitrag braucht, fügst du deshalb in den Einstellungen dieses Beitrags ein, unter Code injection im Feld Post footer. Dann lädt es auch nur dort.
 
 Wie das aussieht, zeigt dir `demo/index.html`. Lade das Repository herunter und öffne die Datei im Browser.
 

@@ -1,0 +1,161 @@
+<!-- ANFANG Noch einer. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --ne-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --ne-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --ne-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --ne-text: #1c1c1f;
+    --ne-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --ne-knopf: #1c1c1f;
+    --ne-knopf-text: #ffffff;
+    --ne-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --ne-marker: #fff3bf;
+    --ne-rund: 12px;            /* Rundung der Ecken */
+    --ne-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .ne-box { margin: 2.5rem 0 0; text-align: center; }
+  .ne-knopf {
+    min-height: 48px; padding: 0.5rem 1.6rem; border: 0; border-radius: 999px;
+    background: var(--ne-knopf); color: var(--ne-knopf-text); box-shadow: 0 0 0 1px var(--ne-knopf-rand);
+    font: inherit; font-size: 1.0625rem; font-weight: 700; cursor: pointer;
+  }
+  .ne-knopf:hover { text-decoration: underline; }
+  .ne-knopf:disabled { opacity: 0.7; cursor: progress; text-decoration: none; }
+  .ne-knopf:focus-visible { outline: 3px solid var(--ne-akzent); outline-offset: 3px; }
+  .ne-box .ne-stand { margin: 0.7rem 0 0; font-size: 1rem; }
+  .ne-box .ne-stand:empty { display: none; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['noch-einer']) return;
+  DA['noch-einer'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Leer: Der Knopf erscheint bei jedem Beitrag und nimmt dessen erstes Tag.
+    // Sonst nur bei diesen Tags, jeweils mit eigener Beschriftung, zum Beispiel:
+    // rubriken: [{ tag: 'gedanken', knopf: 'Noch ein Gedanke' }]
+    rubriken: [],
+    nichtBei: [],       // Tag-Adressen, bei denen der Knopf nie erscheint
+    schluessel: ''      // nur nötig, wenn Portal und Suche abgeschaltet sind
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      knopf: function (name) { return 'Noch einer aus „' + name + '“'; },
+      laden: 'Einen Moment …',
+      keiner: 'Mehr gibt es hier gerade nicht.',
+      fehler: 'Das hat nicht geklappt. Versuch es gleich noch einmal.'
+    },
+    en: {
+      knopf: function (name) { return 'Another one from “' + name + '”'; },
+      laden: 'One moment …',
+      keiner: 'That is all for now.',
+      fehler: 'That did not work. Please try again.'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* NOCH EINER
+     Unter dem Beitrag steht ein Knopf. Erst beim Klick fragt der Helfer die Content API
+     nach den anderen Beiträgen mit demselben Tag und öffnet einen davon. Welche schon
+     dran waren, merkt sich der Browser bis zum Schließen des Tabs. */
+
+  function findeZugang() {
+    var skript = document.querySelector('script[data-key][data-api]') || document.querySelector('script[data-key]');
+    var schluessel = CONFIG.schluessel || (skript && skript.getAttribute('data-key'));
+    if (!schluessel) return null;
+    var adresse = (skript && skript.getAttribute('data-api')) || location.origin + '/ghost/api/content/';
+    return { adresse: adresse.replace(/\/?$/, '/'), schluessel: schluessel };
+  }
+
+  function hole(zugang, pfad, angaben) {
+    angaben.key = zugang.schluessel;
+    return fetch(zugang.adresse + pfad + '?' + new URLSearchParams(angaben)).then(function (antwort) {
+      if (!antwort.ok) throw new Error('Content API antwortet mit Status ' + antwort.status);
+      return antwort.json();
+    });
+  }
+
+  function hatTag(slug) { return document.body.classList.contains('tag-' + slug); }
+  function slugHier() { return location.pathname.split('/').filter(Boolean).pop() || ''; }
+
+  function gesehen(tag) { try { return JSON.parse(sessionStorage.getItem('gb-noch-einer:' + tag)) || []; } catch (e) { return []; } }
+  function merke(tag, liste) { try { sessionStorage.setItem('gb-noch-einer:' + tag, JSON.stringify(liste.slice(-50))); } catch (e) { /* privates Fenster */ } }
+
+  function starte() {
+    var bereich = document.querySelector(CONFIG.inhalt);
+    var istBeitrag = document.querySelector('meta[property="article:published_time"]');
+    var zugang = findeZugang();
+    if (!bereich || !istBeitrag || !zugang) return;
+    if (CONFIG.nichtBei.some(hatTag)) return;
+
+    var fest = CONFIG.rubriken.filter(function (r) { return hatTag(r.tag); })[0];
+    if (fest) { zeige(bereich, zugang, fest.tag, fest.knopf); return; }
+    if (CONFIG.rubriken.length) return;
+
+    hole(zugang, 'posts/slug/' + slugHier() + '/', { include: 'tags' }).then(function (daten) {
+      var tag = daten.posts && daten.posts[0] && daten.posts[0].primary_tag;
+      if (!tag || tag.visibility === 'internal') return;
+      zeige(bereich, zugang, tag.slug, TEXT.knopf(tag.name));
+    }).catch(function (fehler) { console.warn('[Noch einer]', fehler); });
+  }
+
+  function zeige(bereich, zugang, tag, beschriftung) {
+    var hier = slugHier();
+    var liste = gesehen(tag);
+    if (liste.indexOf(hier) < 0) { liste.push(hier); merke(tag, liste); }
+
+    var box = document.createElement('aside');
+    box.className = 'ne-box';
+    box.setAttribute('data-gb', '');
+    var knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'ne-knopf';
+    knopf.textContent = beschriftung;
+    var stand = document.createElement('p');
+    stand.className = 'ne-stand';
+    stand.setAttribute('role', 'status');
+    box.append(knopf, stand);
+    bereich.append(box);
+
+    knopf.addEventListener('click', function () {
+      knopf.disabled = true;
+      knopf.textContent = TEXT.laden;
+      stand.textContent = '';
+      hole(zugang, 'posts/', {
+        filter: 'tag:' + tag + '+slug:-' + hier, fields: 'slug,url', limit: '100'
+      }).then(function (daten) {
+        var andere = (daten.posts || []).filter(function (p) { return p.slug !== hier; });
+        if (!andere.length) { fertig(TEXT.keiner); return; }
+        var schon = gesehen(tag);
+        var frisch = andere.filter(function (p) { return schon.indexOf(p.slug) < 0; });
+        if (!frisch.length) { frisch = andere; schon = [hier]; }
+        var wahl = frisch[Math.floor(Math.random() * frisch.length)];
+        merke(tag, schon.concat(wahl.slug));
+        location.href = wahl.url;
+      }).catch(function (fehler) {
+        console.warn('[Noch einer]', fehler);
+        fertig(TEXT.fehler);
+      });
+    });
+
+    function fertig(meldung) {
+      knopf.disabled = false;
+      knopf.textContent = beschriftung;
+      stand.textContent = meldung;
+    }
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Noch einer -->

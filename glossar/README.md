@@ -10,6 +10,8 @@ Erklärt Fachwörter direkt im Artikel. Die Erklärungen pflegst du auf einer ga
 2. Jeder Begriff ist dort eine Überschrift (H2 oder H3), darunter steht ein Absatz mit der Erklärung. Mehrere Schreibweisen trennst du mit Leerzeichen und Schrägstrich, zum Beispiel `Repository / Repo`.
 3. Füge den Code in den Site footer ein.
 
+Setzt du im Beitrag selbst einen Link auf einen Eintrag, zum Beispiel `/glossar/#repository-repo`, bekommt er dieselbe Markierung mit Erklärung.
+
 Liegt deine Seite woanders, änderst du `glossarPfad` am Anfang des Skripts.
 
 ## Einbauen

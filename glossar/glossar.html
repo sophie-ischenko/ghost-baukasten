@@ -54,6 +54,17 @@
     varianten.sort(function(a,b){return b.length-a.length;});
     var re=new RegExp("(^|[^\\p{L}\\p{N}-])("+varianten.map(esc).join("|")+")((?:en|er|es|e|n|s)?)(?![\\p{L}\\p{N}])","gu");
     var benutzt={};
+    /* Von Hand gesetzte Links auf einen Glossareintrag bekommen dieselbe Markierung. Fehlt der Eintrag, bleibt der Link. */
+    var nachId={}; varianten.forEach(function(v){nachId[eintraege[v].id]=v;});
+    function host(h){return h.replace(/^www\./,"");}
+    wurzel.querySelectorAll('a[href*="#"]').forEach(function(l){
+      if(l.closest("h1,h2,h3,h4,h5,h6,figure,.kg-card,[data-gb]")||l.querySelector("img")) return;
+      if(host(l.hostname)!==host(location.hostname)||l.pathname.replace(/\/+$/,"")!==glossarPfad.replace(/\/+$/,"")) return;
+      var id=decodeURIComponent(l.hash.slice(1)),v=nachId[id]; if(!v) return;
+      benutzt[id]=true;
+      var s=document.createElement("span"); s.className="gl-term"; s.tabIndex=0; s.setAttribute("role","button");
+      s.setAttribute("data-gl",v); s.textContent=l.textContent; l.replaceWith(s);
+    });
     var verboten="H1,H2,H3,H4,H5,H6,A,CODE,PRE,BUTTON,SCRIPT,STYLE,TEXTAREA,FIGCAPTION,.kg-card,.kg-bookmark-card,.gl-term";
     var tw=document.createTreeWalker(wurzel,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
       if(!n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;

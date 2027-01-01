@@ -1,0 +1,213 @@
+<!-- ANFANG Varianten. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --vt-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --vt-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --vt-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --vt-text: #1c1c1f;
+    --vt-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --vt-knopf: #1c1c1f;
+    --vt-knopf-text: #ffffff;
+    --vt-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --vt-marker: #fff3bf;
+    --vt-rund: 12px;            /* Rundung der Ecken */
+    --vt-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .vt-box { margin: 1.6rem 0 2rem; }
+  .vt-leiste {
+    display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 1.2rem; padding: 0.35rem;
+    border-radius: var(--vt-rund); background: var(--vt-flaeche);
+  }
+  .vt-reiter {
+    min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 999px;
+    background: transparent; color: var(--vt-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .vt-reiter:hover { text-decoration: underline; }
+  .vt-reiter[aria-selected="true"] { background: var(--vt-knopf); color: var(--vt-knopf-text); box-shadow: 0 0 0 1px var(--vt-knopf-rand); }
+  .vt-reiter:focus-visible, .vt-feld:focus-visible { outline: 3px solid var(--vt-akzent); outline-offset: 2px; }
+  .vt-feld[hidden] { display: none; }
+  .vt-feld > :first-child { margin-top: 0; }
+  .vt-still {
+    position: absolute !important; width: 1px; height: 1px; margin: -1px !important; padding: 0 !important;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['varianten']) return;
+  DA['varianten'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Gruppen von Überschriften, die zusammen Reiter werden. Stehen mindestens zwei davon
+    // mit gleicher Ebene direkt hintereinander, entsteht die Auswahl:
+    gruppen: [
+      ['macOS', 'Mac', 'Windows', 'Linux'],
+      ['Android', 'iOS', 'iPhone'],
+      ['Chrome', 'Firefox', 'Safari', 'Edge']
+    ],
+    erkennen: true      // wählt beim ersten Besuch das Betriebssystem der Leserin vor
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: { auswahl: 'Variante wählen' },
+    en: { auswahl: 'Choose a version' }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* VARIANTEN
+     Stehen zwei oder mehr Überschriften einer Gruppe auf derselben Ebene direkt
+     hintereinander, wird jeder Abschnitt zu einem Reiter. Ein Abschnitt reicht bis zur
+     nächsten Überschrift gleicher oder höherer Ebene oder bis zu einer Trennlinie. */
+
+  var boxen = [];
+  var zaehler = 0;
+
+  function klein(text) { return text.trim().toLowerCase(); }
+  function ebene(el) { return /^H[2-4]$/.test(el.tagName) ? Number(el.tagName[1]) : 0; }
+
+  function gruppeVon(text) {
+    var t = klein(text);
+    for (var i = 0; i < CONFIG.gruppen.length; i++) {
+      if (CONFIG.gruppen[i].some(function (name) { return klein(name) === t; })) return i;
+    }
+    return -1;
+  }
+
+  function merkeWahl(gruppe, name) { try { localStorage.setItem('gb-variante:' + gruppe, name); } catch (e) { /* privates Fenster */ } }
+  function gemerkt(gruppe) { try { return localStorage.getItem('gb-variante:' + gruppe); } catch (e) { return null; } }
+
+  function system() {
+    var p = klein((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+    var ua = klein(navigator.userAgent || '');
+    if (/iphone|ipad/.test(ua)) return ['ios', 'iphone'];
+    if (/android/.test(ua)) return ['android'];
+    if (/mac/.test(p)) return ['macos', 'mac'];
+    if (/win/.test(p)) return ['windows'];
+    if (/linux|x11/.test(p)) return ['linux'];
+    return [];
+  }
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      var kinder = Array.prototype.slice.call(bereich.children);
+      var i = 0;
+      while (i < kinder.length) {
+        var lauf = sammle(kinder, i);
+        if (lauf.abschnitte.length >= 2) { baue(lauf); i = lauf.ende; } else { i++; }
+      }
+    });
+  }
+
+  function sammle(kinder, start) {
+    var erster = kinder[start];
+    var lauf = { abschnitte: [], gruppe: -1, ende: start + 1 };
+    var e = ebene(erster);
+    if (!e || erster.closest('[data-gb]')) return lauf;
+    lauf.gruppe = gruppeVon(erster.textContent);
+    if (lauf.gruppe < 0) return lauf;
+    var namen = [];
+    var j = start;
+    while (j < kinder.length && ebene(kinder[j]) === e && gruppeVon(kinder[j].textContent) === lauf.gruppe &&
+      namen.indexOf(klein(kinder[j].textContent)) < 0) {
+      var abschnitt = { kopf: kinder[j], inhalt: [] };
+      namen.push(klein(kinder[j].textContent));
+      var k = j + 1;
+      while (k < kinder.length && kinder[k].tagName !== 'HR' && !(ebene(kinder[k]) && ebene(kinder[k]) <= e)) {
+        abschnitt.inhalt.push(kinder[k]);
+        k++;
+      }
+      lauf.abschnitte.push(abschnitt);
+      j = k;
+    }
+    lauf.ende = j;
+    return lauf;
+  }
+
+  function baue(lauf) {
+    var nummer = ++zaehler;
+    var box = document.createElement('div');
+    box.className = 'vt-box';
+    box.setAttribute('data-gb', '');
+    var leiste = document.createElement('div');
+    leiste.className = 'vt-leiste';
+    leiste.setAttribute('role', 'tablist');
+    leiste.setAttribute('aria-label', TEXT.auswahl);
+    lauf.abschnitte[0].kopf.before(box);
+    box.append(leiste);
+
+    var reiter = lauf.abschnitte.map(function (abschnitt, i) {
+      var name = abschnitt.kopf.textContent.trim();
+      var knopf = document.createElement('button');
+      knopf.type = 'button';
+      knopf.className = 'vt-reiter';
+      knopf.id = 'vt-' + nummer + '-' + i;
+      knopf.setAttribute('role', 'tab');
+      knopf.textContent = name;
+      var feld = document.createElement('div');
+      feld.className = 'vt-feld';
+      feld.id = knopf.id + '-feld';
+      feld.setAttribute('role', 'tabpanel');
+      feld.setAttribute('aria-labelledby', knopf.id);
+      feld.tabIndex = 0;
+      abschnitt.kopf.classList.add('vt-still');
+      feld.append(abschnitt.kopf);
+      abschnitt.inhalt.forEach(function (el) { feld.append(el); });
+      knopf.setAttribute('aria-controls', feld.id);
+      leiste.append(knopf);
+      box.append(feld);
+      return { knopf: knopf, feld: feld, name: klein(name) };
+    });
+
+    function waehle(name, fokus) {
+      var treffer = reiter.filter(function (r) { return r.name === name; })[0] || reiter[0];
+      reiter.forEach(function (r) {
+        var an = r === treffer;
+        r.knopf.setAttribute('aria-selected', an ? 'true' : 'false');
+        r.knopf.tabIndex = an ? 0 : -1;
+        r.feld.hidden = !an;
+      });
+      if (fokus) treffer.knopf.focus();
+    }
+
+    reiter.forEach(function (r, i) {
+      r.knopf.addEventListener('click', function () { alleWaehlen(lauf.gruppe, r.name); });
+      r.knopf.addEventListener('keydown', function (ereignis) {
+        var ziel = null;
+        if (ereignis.key === 'ArrowRight') ziel = reiter[(i + 1) % reiter.length];
+        else if (ereignis.key === 'ArrowLeft') ziel = reiter[(i - 1 + reiter.length) % reiter.length];
+        else if (ereignis.key === 'Home') ziel = reiter[0];
+        else if (ereignis.key === 'End') ziel = reiter[reiter.length - 1];
+        if (!ziel) return;
+        ereignis.preventDefault();
+        alleWaehlen(lauf.gruppe, ziel.name);
+        ziel.knopf.focus();
+      });
+    });
+
+    boxen.push({ gruppe: lauf.gruppe, waehle: waehle });
+
+    var vorher = gemerkt(lauf.gruppe);
+    var vorschlag = CONFIG.erkennen ? system().filter(function (s) {
+      return reiter.some(function (r) { return r.name === s; });
+    })[0] : null;
+    waehle(vorher || vorschlag || reiter[0].name);
+  }
+
+  function alleWaehlen(gruppe, name) {
+    merkeWahl(gruppe, name);
+    boxen.forEach(function (b) { if (b.gruppe === gruppe) b.waehle(name); });
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Varianten -->

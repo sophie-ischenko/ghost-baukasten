@@ -1,0 +1,182 @@
+<!-- ANFANG Codeblöcke. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --cb-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --cb-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --cb-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --cb-text: #1c1c1f;
+    --cb-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --cb-knopf: #1c1c1f;
+    --cb-knopf-text: #ffffff;
+    --cb-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --cb-marker: #fff3bf;
+    --cb-rund: 12px;            /* Rundung der Ecken */
+    --cb-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .cb-box { position: relative; margin: 1.6rem 0; }
+  .cb-box > pre { margin-top: 0 !important; margin-bottom: 0 !important; }
+  .cb-box:not(.cb-mit-kopf) > pre { padding-top: 2.9rem !important; }
+  .cb-mit-kopf > pre { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+  .cb-kopf {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
+    padding: 0.4rem 0.5rem 0.4rem 1rem; border-radius: var(--cb-rund) var(--cb-rund) 0 0;
+    background: var(--cb-flaeche); color: var(--cb-text); font-size: 0.9375rem; line-height: 1.3;
+  }
+  .cb-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; overflow-wrap: anywhere; }
+  .cb-sprache { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .cb-knopf {
+    flex: 0 0 auto; min-width: 44px; min-height: 36px; padding: 0.25rem 0.9rem; border: 0; border-radius: 999px;
+    background: var(--cb-knopf); color: var(--cb-knopf-text); box-shadow: 0 0 0 1px var(--cb-knopf-rand);
+    font: inherit; font-size: 0.875rem; font-weight: 700; line-height: 1.2; cursor: pointer;
+  }
+  .cb-schwebend { position: absolute; top: 0.55rem; right: 0.55rem; }
+  .cb-knopf:focus-visible { outline: 3px solid var(--cb-akzent); outline-offset: 2px; }
+  .cb-still {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['codebloecke']) return;
+  DA['codebloecke'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // So beginnt die erste Zeile, die den Dateinamen trägt, zum Beispiel // datei: nginx.conf
+    dateiWorte: ['datei', 'file'],
+    sprache: true       // zeigt die Sprache oben, wenn es keinen Dateinamen gibt
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      kopieren: 'Kopieren',
+      kopiert: 'Kopiert',
+      fehler: 'Bitte selbst markieren',
+      beschriftung: function (name) { return name ? 'Code aus ' + name + ' kopieren' : 'Code kopieren'; },
+      gemeldet: 'Der Code liegt in deiner Zwischenablage.'
+    },
+    en: {
+      kopieren: 'Copy',
+      kopiert: 'Copied',
+      fehler: 'Please select it yourself',
+      beschriftung: function (name) { return name ? 'Copy code from ' + name : 'Copy code'; },
+      gemeldet: 'The code is on your clipboard.'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* CODEBLÖCKE
+     Jeder Codeblock bekommt einen Knopf zum Kopieren. Beginnt die erste Zeile mit einem
+     Kommentar wie // datei: nginx.conf, wird daraus eine Kopfzeile mit dem Dateinamen,
+     und die Zeile verschwindet aus dem Code. */
+
+  var KOMMENTAR = new RegExp('^\\s*(?:\\/\\/|#|--|;|<!--|\\/\\*)\\s*(?:' + CONFIG.dateiWorte.join('|') +
+    ')\\s*:\\s*(.+?)\\s*(?:-->|\\*\\/)?\\s*$', 'i');
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      bereich.querySelectorAll('pre').forEach(baue);
+    });
+  }
+
+  function baue(pre) {
+    if (pre.closest('[data-gb]')) return;
+    var code = pre.querySelector('code') || pre;
+    var treffer = code.textContent.split('\n')[0].match(KOMMENTAR);
+    var name = treffer ? treffer[1] : '';
+    if (treffer) entferneErsteZeile(code);
+    var sprache = CONFIG.sprache ? (code.className.match(/(?:^|\s)lang(?:uage)?-([\w+#.-]+)/) || [])[1] : '';
+
+    var huelle = element('div', 'cb-box');
+    huelle.setAttribute('data-gb', '');
+    pre.before(huelle);
+
+    var knopf = element('button', 'cb-knopf', TEXT.kopieren);
+    knopf.type = 'button';
+    knopf.setAttribute('aria-label', TEXT.beschriftung(name));
+    var still = element('span', 'cb-still');
+    still.setAttribute('role', 'status');
+
+    if (name || sprache) {
+      var kopf = element('div', 'cb-kopf');
+      kopf.append(element('span', name ? 'cb-name' : 'cb-sprache', name || sprache), knopf);
+      huelle.classList.add('cb-mit-kopf');
+      huelle.append(kopf, pre, still);
+    } else {
+      knopf.classList.add('cb-schwebend');
+      huelle.append(pre, knopf, still);
+    }
+
+    var uhr = null;
+    knopf.addEventListener('click', function () {
+      kopiere(code.textContent.replace(/\n+$/, '')).then(function (geklappt) {
+        knopf.textContent = geklappt ? TEXT.kopiert : TEXT.fehler;
+        still.textContent = geklappt ? TEXT.gemeldet : '';
+        if (!geklappt) markiere(code);
+        clearTimeout(uhr);
+        uhr = setTimeout(function () { knopf.textContent = TEXT.kopieren; still.textContent = ''; }, 2200);
+      });
+    });
+  }
+
+  function entferneErsteZeile(code) {
+    var walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    var leeren = [];
+    var knoten;
+    while ((knoten = walker.nextNode())) {
+      var stelle = knoten.nodeValue.indexOf('\n');
+      if (stelle < 0) { leeren.push(knoten); continue; }
+      knoten.nodeValue = knoten.nodeValue.slice(stelle + 1);
+      break;
+    }
+    leeren.forEach(function (k) { k.nodeValue = ''; });
+  }
+
+  function kopiere(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return notloesung(text); });
+    }
+    return Promise.resolve(notloesung(text));
+  }
+
+  function notloesung(text) {
+    var feld = document.createElement('textarea');
+    feld.value = text;
+    feld.setAttribute('readonly', '');
+    feld.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(feld);
+    feld.select();
+    var geklappt = false;
+    try { geklappt = document.execCommand('copy'); } catch (e) { geklappt = false; }
+    feld.remove();
+    return geklappt;
+  }
+
+  function markiere(code) {
+    var bereich = document.createRange();
+    bereich.selectNodeContents(code);
+    var auswahl = window.getSelection();
+    auswahl.removeAllRanges();
+    auswahl.addRange(bereich);
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Codeblöcke -->

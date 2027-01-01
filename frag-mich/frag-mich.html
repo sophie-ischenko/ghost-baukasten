@@ -1,0 +1,140 @@
+<!-- ANFANG Frag-mich-Knopf. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --fr-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --fr-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --fr-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --fr-text: #1c1c1f;
+    --fr-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --fr-knopf: #1c1c1f;
+    --fr-knopf-text: #ffffff;
+    --fr-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --fr-marker: #fff3bf;
+    --fr-rund: 12px;            /* Rundung der Ecken */
+    --fr-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .fr-box {
+    box-sizing: border-box; margin: 2.5rem 0 0; padding: 1.4rem 1.5rem; border-radius: var(--fr-rund);
+    background: var(--fr-flaeche); color: var(--fr-text); font-size: 1.0625rem; line-height: 1.5;
+  }
+  .fr-box p { margin: 0 0 0.9rem; }
+  .fr-box .fr-titel { font-family: var(--fr-titelschrift); font-size: 1.5rem; line-height: 1.25; }
+  .fr-box .fr-knopf {
+    display: inline-flex; align-items: center; min-height: 48px; padding: 0.5rem 1.5rem; border-radius: 999px;
+    background: var(--fr-knopf); color: var(--fr-knopf-text); box-shadow: 0 0 0 1px var(--fr-knopf-rand);
+    font-weight: 700; text-decoration: none;
+  }
+  .fr-box .fr-knopf:hover { text-decoration: underline; }
+  .fr-box .fr-knopf:focus-visible { outline: 3px solid var(--fr-akzent); outline-offset: 3px; }
+  .fr-box .fr-hinweis { margin: 0.9rem 0 0; font-size: 0.9375rem; opacity: 0.8; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['frag-mich']) return;
+  DA['frag-mich'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    adresse: '',        // deine Mailadresse, ohne sie bleibt der Helfer stumm
+    amEnde: true,       // false zeigt keine Box, dann wirken nur Links auf #frag-mich
+    nurBei: [],         // Tag-Adressen, bei denen die Box erscheint. Leer heißt überall
+    nichtBei: []        // Tag-Adressen, bei denen sie nie erscheint
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      titel: 'Noch eine Frage?',
+      text: 'Schreib mir deine Frage zu diesem Beitrag. Sie landet direkt in meinem Postfach.',
+      knopf: 'Frag mich dazu',
+      betreff: function (titel) { return 'Frage zu: ' + titel; },
+      anfang: function (adresse) { return 'Zum Beitrag: ' + adresse + '\n\n'; },
+      hinweis: 'Der Knopf öffnet dein Mailprogramm. Über diese Seite wird nichts verschickt.'
+    },
+    en: {
+      titel: 'Any questions?',
+      text: 'Write to me about this post. Your question goes straight to my inbox.',
+      knopf: 'Ask me about this',
+      betreff: function (titel) { return 'Question about: ' + titel; },
+      anfang: function (adresse) { return 'About the post: ' + adresse + '\n\n'; },
+      hinweis: 'The button opens your email app. Nothing is sent through this site.'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--fr-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+  /* FRAG-MICH-KNOPF
+     Am Ende des Beitrags steht eine Box mit einem Link, der eine Mail mit dem Titel
+     des Beitrags im Betreff vorbereitet. Jeder Link auf #frag-mich macht dasselbe. */
+
+  function beitrag() {
+    var h1 = document.querySelector('h1');
+    var kanonisch = document.querySelector('link[rel="canonical"]');
+    return {
+      titel: (h1 ? h1.textContent : document.title).trim(),
+      adresse: kanonisch ? kanonisch.href : location.origin + location.pathname
+    };
+  }
+
+  function mailLink() {
+    var b = beitrag();
+    return 'mailto:' + CONFIG.adresse +
+      '?subject=' + encodeURIComponent(TEXT.betreff(b.titel)) +
+      '&body=' + encodeURIComponent(TEXT.anfang(b.adresse));
+  }
+
+  function hatTag(slug) { return document.body.classList.contains('tag-' + slug); }
+
+  function starte() {
+    if (!CONFIG.adresse) { console.warn('[Frag mich] Trag bei adresse deine Mailadresse ein.'); return; }
+
+    document.addEventListener('click', function (ereignis) {
+      var link = ereignis.target.closest && ereignis.target.closest('a[href$="#frag-mich"]');
+      if (!link) return;
+      ereignis.preventDefault();
+      location.href = mailLink();
+    });
+
+    var bereich = document.querySelector(CONFIG.inhalt);
+    var istBeitrag = document.querySelector('meta[property="article:published_time"]');
+    if (!CONFIG.amEnde || !bereich || !istBeitrag) return;
+    if (CONFIG.nichtBei.some(hatTag)) return;
+    if (CONFIG.nurBei.length && !CONFIG.nurBei.some(hatTag)) return;
+
+    var box = document.createElement('aside');
+    box.className = 'fr-box';
+    box.setAttribute('data-gb', '');
+    box.setAttribute('aria-label', TEXT.titel);
+    var titel = element('p', 'fr-titel', TEXT.titel);
+    var text = element('p', '', TEXT.text);
+    var knopf = element('a', 'fr-knopf', TEXT.knopf);
+    knopf.href = mailLink();
+    var absatz = element('p');
+    absatz.append(knopf);
+    box.append(titel, text, absatz, element('p', 'fr-hinweis', TEXT.hinweis));
+    bereich.append(box);
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Frag-mich-Knopf -->

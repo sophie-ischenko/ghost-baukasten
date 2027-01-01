@@ -1,0 +1,191 @@
+<!-- ANFANG Vorher und Nachher. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --vn-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --vn-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --vn-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --vn-text: #1c1c1f;
+    --vn-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --vn-knopf: #1c1c1f;
+    --vn-knopf-text: #ffffff;
+    --vn-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --vn-marker: #fff3bf;
+    --vn-rund: 12px;            /* Rundung der Ecken */
+    --vn-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .vn-box { margin: 2rem 0; }
+  .vn-buehne {
+    --vn-pos: 50%;
+    position: relative; overflow: hidden; border-radius: var(--vn-rund);
+    touch-action: pan-y; cursor: ew-resize; -webkit-user-select: none; user-select: none;
+  }
+  .vn-buehne img { display: block; width: 100%; height: auto; max-width: none; margin: 0; pointer-events: none; }
+  .vn-buehne img.vn-nachher {
+    position: absolute; inset: 0; height: 100%; object-fit: cover;
+    clip-path: inset(0 0 0 var(--vn-pos));
+  }
+  .vn-linie {
+    position: absolute; top: 0; bottom: 0; left: var(--vn-pos); width: 3px; margin-left: -1.5px;
+    background: var(--vn-karte); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); pointer-events: none;
+  }
+  .vn-griff {
+    position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%;
+    background: var(--vn-knopf); color: var(--vn-knopf-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    font-size: 1.2rem; font-weight: 700; line-height: 1;
+  }
+  .vn-etikett {
+    position: absolute; top: 0.75rem; padding: 0.2em 0.8em; border-radius: 999px;
+    background: var(--vn-flaeche); color: var(--vn-text); font-size: 0.875rem; font-weight: 700; pointer-events: none;
+  }
+  .vn-links { left: 0.75rem; }
+  .vn-rechts { right: 0.75rem; }
+  .vn-regler { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; opacity: 0; overflow: hidden; }
+  .vn-buehne:has(.vn-regler:focus-visible) { outline: 3px solid var(--vn-akzent); outline-offset: 3px; }
+  .vn-box figcaption { margin-top: 0.7rem; font-size: 0.9375rem; line-height: 1.5; text-align: center; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['vorher-nachher']) return;
+  DA['vorher-nachher'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Stehen beide Wörter eines Paares in der Überschrift, wird der Regler gebaut (klein geschrieben):
+    paare: [['vorher', 'nachher'], ['before', 'after']],
+    start: 50           // Stellung der Trennlinie in Prozent beim Laden
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      vorher: 'Vorher',
+      nachher: 'Nachher',
+      regler: 'Trennlinie zwischen vorher und nachher',
+      stand: function (p) { return 'Vorher ' + p + ' Prozent, nachher ' + (100 - p) + ' Prozent'; }
+    },
+    en: {
+      vorher: 'Before',
+      nachher: 'After',
+      regler: 'Divider between before and after',
+      stand: function (p) { return 'Before ' + p + ' percent, after ' + (100 - p) + ' percent'; }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* VORHER UND NACHHER
+     Steht unter einer Überschrift mit beiden Wörtern eines Paares eine Galerie mit zwei
+     Bildern oder stehen dort zwei einzelne Bilder, werden sie zu einem Vergleich mit
+     Schieberegler. Das erste Bild ist vorher, das zweite nachher. */
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      bereich.querySelectorAll('h2, h3, h4').forEach(function (ueberschrift) {
+        var titel = ueberschrift.textContent.toLowerCase();
+        var passt = CONFIG.paare.some(function (paar) { return titel.indexOf(paar[0]) > -1 && titel.indexOf(paar[1]) > -1; });
+        var fund = passt && findeBilder(ueberschrift);
+        if (fund) baue(fund);
+      });
+    });
+  }
+
+  function bilderIn(el) { return el && el.matches('figure, p, div') ? el.querySelectorAll('img') : []; }
+
+  function findeBilder(ueberschrift) {
+    var erstes = ueberschrift.nextElementSibling;
+    var innen = bilderIn(erstes);
+    if (innen.length === 2) return { bilder: [innen[0], innen[1]], vorlagen: [erstes] };
+    var zweites = erstes && erstes.nextElementSibling;
+    var danach = bilderIn(zweites);
+    if (innen.length === 1 && danach.length === 1) return { bilder: [innen[0], danach[0]], vorlagen: [erstes, zweites] };
+    return null;
+  }
+
+  function kopie(bild, klasse) {
+    var neu = bild.cloneNode();
+    neu.className = klasse;
+    neu.removeAttribute('style');
+    neu.setAttribute('sizes', '(min-width: 800px) 800px, 100vw');
+    neu.setAttribute('draggable', 'false');
+    neu.dataset.bzBereit = '1';   // Bild-Zoom lässt diese Bilder in Ruhe
+    return neu;
+  }
+
+  function baue(fund) {
+    var figur = element('figure', 'vn-box');
+    figur.setAttribute('data-gb', '');
+    var buehne = element('div', 'vn-buehne');
+    var vorher = kopie(fund.bilder[0], 'vn-vorher');
+    var nachher = kopie(fund.bilder[1], 'vn-nachher');
+    var linie = element('span', 'vn-linie');
+    var griff = element('span', 'vn-griff', '↔');
+    griff.setAttribute('aria-hidden', 'true');
+    linie.append(griff);
+    var regler = element('input', 'vn-regler');
+    regler.type = 'range';
+    regler.min = '0';
+    regler.max = '100';
+    regler.step = '1';
+    regler.setAttribute('aria-label', TEXT.regler);
+    buehne.append(vorher, nachher, linie, element('span', 'vn-etikett vn-links', TEXT.vorher),
+      element('span', 'vn-etikett vn-rechts', TEXT.nachher), regler);
+    figur.append(buehne);
+
+    var unterschriften = [];
+    fund.vorlagen.forEach(function (vorlage) {
+      vorlage.querySelectorAll('figcaption').forEach(function (u) { unterschriften.push(u.innerHTML); });
+    });
+    if (unterschriften.length) {
+      var unter = element('figcaption');
+      unter.innerHTML = unterschriften.join(' ');
+      figur.append(unter);
+    }
+
+    var letzte = fund.vorlagen[fund.vorlagen.length - 1];
+    letzte.after(figur);
+    fund.vorlagen.forEach(function (vorlage) { vorlage.style.display = 'none'; vorlage.setAttribute('aria-hidden', 'true'); });
+
+    function setze(p) {
+      p = Math.max(0, Math.min(100, Math.round(p)));
+      regler.value = String(p);
+      regler.setAttribute('aria-valuetext', TEXT.stand(p));
+      buehne.style.setProperty('--vn-pos', p + '%');
+    }
+    function ausZeiger(ereignis) {
+      var rahmen = buehne.getBoundingClientRect();
+      return (ereignis.clientX - rahmen.left) / rahmen.width * 100;
+    }
+
+    var ziehen = false;
+    buehne.addEventListener('pointerdown', function (ereignis) {
+      if (ereignis.button > 0) return;
+      ziehen = true;
+      try { buehne.setPointerCapture(ereignis.pointerId); } catch (e) { /* egal */ }
+      setze(ausZeiger(ereignis));
+    });
+    buehne.addEventListener('pointermove', function (ereignis) { if (ziehen) setze(ausZeiger(ereignis)); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (art) {
+      buehne.addEventListener(art, function () { ziehen = false; });
+    });
+    regler.addEventListener('input', function () { setze(Number(regler.value)); });
+    setze(CONFIG.start);
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Vorher und Nachher -->
