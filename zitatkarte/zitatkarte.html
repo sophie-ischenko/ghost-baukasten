@@ -22,7 +22,7 @@
   }
   .zt-knopf[hidden] { display: none; }
   .zt-dialog {
-    box-sizing: border-box; width: min(26rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 1rem; border: 0;
+    position: fixed; inset: 0; height: fit-content; margin: auto !important; box-sizing: border-box; width: min(26rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 1rem; border: 0;
     border-radius: var(--zt-rund); background: var(--zt-karte); color: var(--zt-text);
   }
   .zt-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }

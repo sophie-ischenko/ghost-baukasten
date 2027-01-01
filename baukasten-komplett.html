@@ -79,26 +79,33 @@
 .zk-box :is(button,a,input):focus-visible{outline:3px solid var(--gb-akzent);outline-offset:3px}
 
   /* Fediverse-Knopf */
-.fv-dialog{box-sizing:border-box;width:min(30rem,calc(100vw - 24px));padding:1.6rem;border:0;border-radius:var(--gb-rund);background:var(--gb-flaeche);color:var(--gb-text);font-size:1.0625rem;line-height:1.5}
-.fv-dialog::backdrop{background:rgba(0,0,0,0.45)}
-.fv-dialog p{margin:0 0 1rem}
-.fv-dialog .fv-titel{font-family:var(--gb-titelschrift);font-size:1.6rem;line-height:1.25}
-.fv-dialog label{display:block;margin-bottom:0.4rem;font-weight:700}
-.fv-dialog input{box-sizing:border-box;width:100%;min-height:48px;padding:0.5rem 0.9rem;border:2px solid var(--gb-text);border-radius:10px;background:#fff;color:#1c1c1f;font:inherit;font-size:1.0625rem}
-.fv-dialog .fv-fehler{margin:0.4rem 0 0.8rem;min-height:0;font-weight:700}
-.fv-dialog .fv-fehler:empty{margin:0.5rem 0}
-.fv-knopf,.fv-kopie{border:0;border-radius:999px;background:var(--gb-knopf);color:var(--gb-knopf-text);font:inherit;font-weight:700;cursor:pointer}
-.fv-knopf{min-height:48px;padding:0.5rem 1.6rem}
-.fv-kopie{padding:0.25rem 0.9rem;font-size:1rem}
-.fv-dialog .fv-handle{margin-top:1.2rem;overflow-wrap:anywhere}
-.fv-dialog .fv-hinweis{font-size:1rem}
-.fv-zu{padding:0.3rem 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.fv-dialog{position:fixed;inset:0;box-sizing:border-box;width:min(29rem,calc(100vw - 32px));height:fit-content;max-height:calc(100vh - 32px);margin:auto !important;padding:2.25rem 2.25rem 1.75rem !important;overflow:auto;border:0;border-radius:calc(var(--gb-rund) * 1.4);background:var(--gb-flaeche);color:var(--gb-text);box-shadow:0 24px 60px rgba(0,0,0,0.28);font-size:1.0625rem;line-height:1.5;text-align:left}
+.fv-dialog::backdrop{background:rgba(0,0,0,0.5)}
+.fv-dialog p{margin:0}
+.fv-dialog .fv-bild{display:block;width:104px;height:auto;margin:0 auto 0.75rem}
+.fv-dialog .fv-titel{margin:0 0 1.5rem;padding:0 2.25rem;font-family:var(--gb-titelschrift);font-size:2rem;font-weight:400;line-height:1.15;text-align:center}
+.fv-dialog label{display:block;margin:0 0 0.5rem;font-weight:700}
+.fv-dialog input{box-sizing:border-box;width:100%;min-height:52px;margin:0;padding:0.5rem 1.1rem;border:2px solid var(--gb-text);border-radius:999px;background:#fff;color:#1c1c1f;font:inherit;font-size:1.0625rem}
+.fv-dialog .fv-fehler{margin:0.6rem 0 0;font-size:1rem;font-weight:700}
+.fv-dialog .fv-fehler:empty{display:none}
+.fv-dialog .fv-knopf{display:block;width:100%;min-height:52px;margin:0.75rem 0 0;padding:0.5rem 1.5rem;border:0;border-radius:999px;background:var(--gb-knopf);color:var(--gb-knopf-text);font:inherit;font-weight:700;cursor:pointer}
+.fv-dialog .fv-knopf:hover,.fv-dialog .fv-kopie:hover{text-decoration:underline}
+.fv-dialog .fv-handle{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.25rem 0.75rem;margin:1.5rem 0 0;padding:0.9rem 1.1rem;border-radius:var(--gb-rund);background:var(--gb-karte)}
+.fv-handle span{flex:1 0 100%;font-size:0.9375rem}
+.fv-handle strong{flex:1 1 auto;max-width:100%;font-size:0.9375rem;overflow-wrap:anywhere}
+.fv-dialog .fv-kopie{flex:none;min-height:40px;margin:0;padding:0.25rem 1.1rem;border:2px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:0.9375rem;font-weight:700;cursor:pointer}
+.fv-dialog .fv-hinweis{margin:1.1rem 0 0;font-size:0.875rem;text-align:center}
+.fv-dialog .fv-zu{position:absolute;top:0.9rem;right:0.9rem;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font:inherit;font-size:1.9rem;line-height:1;cursor:pointer}
+.fv-dialog .fv-zu:hover{background:var(--gb-karte)}
 .fv-dialog :is(button,input):focus-visible{outline:3px solid var(--gb-akzent);outline-offset:2px}
+@media (max-width:480px){.fv-dialog{padding:1.75rem 1.25rem 1.5rem !important}
+.fv-dialog .fv-titel{font-size:1.75rem}
+}
 
   /* Zitatkarte */
 .zt-knopf{position:absolute;z-index:9997;min-height:44px;padding:0.4rem 1.2rem;border:0;border-radius:999px;background:var(--gb-knopf);color:var(--gb-knopf-text);font:inherit;font-size:1rem;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.18)}
 .zt-knopf[hidden]{display:none}
-.zt-dialog{box-sizing:border-box;width:min(26rem,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:1rem;border:0;border-radius:var(--gb-rund);background:var(--gb-karte);color:var(--gb-text)}
+.zt-dialog{position:fixed;inset:0;height:fit-content;margin:auto !important;box-sizing:border-box;width:min(26rem,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:1rem;border:0;border-radius:var(--gb-rund);background:var(--gb-karte);color:var(--gb-text)}
 .zt-dialog::backdrop{background:rgba(0,0,0,0.45)}
 .zt-dialog img{display:block;width:auto;max-width:100%;max-height:62vh;margin:0 auto;border-radius:calc(var(--gb-rund) / 2)}
 .zt-leiste{display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.9rem;justify-content:center}
@@ -362,7 +369,8 @@ if (DA['fediverse']) return;
 DA['fediverse'] = true;
 /* EINSTELLUNGEN */
 var CONFIG = {
-handle: ''   // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+handle: '',  // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+bild: ''     // kleines Bild über dem Titel, zum Beispiel dein Logo. Leer lassen für kein Bild
 };
 /* TEXTE */
 var TEXTE = {
@@ -398,12 +406,13 @@ var HANDLE=CONFIG.handle||'@index@'+location.hostname.replace(/^www\./,''),fenst
 var t=e.target.closest&&e.target.closest('a[href$="#fediverse-folgen"], a[href$="#fediverse-teilen"]');t&&(e.preventDefault(),oeffne(/teilen$/.test(t.getAttribute('href'))?'teilen':'folgen'))})
 ;var anker=location.hash.match(/^#fediverse-(folgen|teilen)$/);function gemerkt(){try{return localStorage.getItem('gb-fediverse')||''}catch(e){return''}}function oeffne(e){fenster&&fenster.remove(),
 (fenster=element('dialog','fv-dialog')).setAttribute('data-gb',''),fenster.setAttribute('aria-labelledby','fv-titel')
-;var t=element('p','fv-titel','teilen'===e?TEXT.teilen:TEXT.folgen),n=element('form'),r=element('label','',TEXT.frage),o=element('input'),l=element('p','fv-fehler'),i=element('button','fv-knopf',TEXT.weiter),a=element('button','fv-zu',TEXT.schliessen)
-;if(t.id='fv-titel',o.id='fv-feld',r.htmlFor='fv-feld',o.type='text',o.autocomplete='off',o.autocapitalize='none',o.spellcheck=!1,o.placeholder=TEXT.beispiel,o.value=gemerkt(),
-l.setAttribute('role','alert'),i.type='submit',a.type='button',a.addEventListener('click',function(){fenster.close()}),n.noValidate=!0,n.append(r,o,l,i),n.addEventListener('submit',function(t){
-t.preventDefault();var n=lies(o.value);if(!n)return l.textContent=TEXT.ungueltig,void o.focus();try{localStorage.setItem('gb-fediverse',o.value.trim())}catch(e){}gehe(e,n)}),fenster.append(t,n),
-'folgen'===e){var f=element('p','fv-handle'),c=element('button','fv-kopie',TEXT.kopieren);c.type='button',c.addEventListener('click',function(){navigator.clipboard.writeText(HANDLE).then(function(){
-c.textContent=TEXT.kopiert})}),f.append(TEXT.oder+' ',element('strong','',HANDLE),' ',c),fenster.append(f)}fenster.append(element('p','fv-hinweis',TEXT.hinweis),a),
+;var t=element('p','fv-titel','teilen'===e?TEXT.teilen:TEXT.folgen),n=element('form'),r=element('label','',TEXT.frage),o=element('input'),l=element('p','fv-fehler'),i=element('button','fv-knopf',TEXT.weiter),a=element('button','fv-zu','×')
+;if(a.setAttribute('aria-label',TEXT.schliessen),t.id='fv-titel',o.id='fv-feld',r.htmlFor='fv-feld',o.type='text',o.autocomplete='off',o.autocapitalize='none',o.spellcheck=!1,
+o.placeholder=TEXT.beispiel,o.value=gemerkt(),l.setAttribute('role','alert'),i.type='submit',a.type='button',a.addEventListener('click',function(){fenster.close()}),n.noValidate=!0,n.append(r,o,l,i),
+n.addEventListener('submit',function(t){t.preventDefault();var n=lies(o.value);if(!n)return l.textContent=TEXT.ungueltig,void o.focus();try{localStorage.setItem('gb-fediverse',o.value.trim())
+}catch(e){}gehe(e,n)}),CONFIG.bild){var f=element('img','fv-bild');f.alt='',f.addEventListener('error',function(){f.remove()}),f.src=CONFIG.bild,fenster.append(f)}if(fenster.append(t,n),'folgen'===e){
+var c=element('p','fv-handle'),s=element('button','fv-kopie',TEXT.kopieren);s.type='button',s.addEventListener('click',function(){navigator.clipboard.writeText(HANDLE).then(function(){
+s.textContent=TEXT.kopiert})}),c.append(element('span','',TEXT.oder),' ',element('strong','',HANDLE),' ',s),fenster.append(c)}fenster.append(element('p','fv-hinweis',TEXT.hinweis),a),
 fenster.addEventListener('click',function(e){e.target===fenster&&fenster.close()}),document.body.append(fenster),fenster.showModal(),o.focus()}function lies(e){
 var t=e.trim().replace(/^https?:\/\//,''),n=t.match(/^([^\/]+)\/@([\w.-]+)/);if(n)return pruefe(n[2],n[1]);var r=t.replace(/\/.*$/,'').replace(/^@/,'').split('@')
 ;return 2===r.length?pruefe(r[0],r[1]):pruefe('',r[0])}function pruefe(e,t){return/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(t)?{name:e,server:t.toLowerCase()}:null}function gehe(e,t){

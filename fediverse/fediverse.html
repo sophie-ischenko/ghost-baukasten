@@ -16,30 +16,48 @@
   }
 
   .fv-dialog {
-    box-sizing: border-box; width: min(30rem, calc(100vw - 24px)); padding: 1.6rem; border: 0;
-    border-radius: var(--fv-rund); background: var(--fv-flaeche); color: var(--fv-text);
-    font-size: 1.0625rem; line-height: 1.5;
+    position: fixed; inset: 0; box-sizing: border-box; width: min(29rem, calc(100vw - 32px)); height: fit-content;
+    max-height: calc(100vh - 32px); margin: auto !important; padding: 2.25rem 2.25rem 1.75rem !important; overflow: auto; border: 0;
+    border-radius: calc(var(--fv-rund) * 1.4); background: var(--fv-flaeche); color: var(--fv-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); font-size: 1.0625rem; line-height: 1.5; text-align: left;
   }
-  .fv-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
-  .fv-dialog p { margin: 0 0 1rem; }
-  .fv-dialog .fv-titel { font-family: var(--fv-titelschrift); font-size: 1.6rem; line-height: 1.25; }
-  .fv-dialog label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
+  .fv-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .fv-dialog p { margin: 0; }
+  .fv-dialog .fv-bild { display: block; width: 104px; height: auto; margin: 0 auto 0.75rem; }
+  .fv-dialog .fv-titel {
+    margin: 0 0 1.5rem; padding: 0 2.25rem; font-family: var(--fv-titelschrift); font-size: 2rem; font-weight: 400; line-height: 1.15; text-align: center;
+  }
+  .fv-dialog label { display: block; margin: 0 0 0.5rem; font-weight: 700; }
   .fv-dialog input {
-    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.5rem 0.9rem;
-    border: 2px solid var(--fv-text); border-radius: 10px; background: #fff; color: #1c1c1f; font: inherit; font-size: 1.0625rem;
+    box-sizing: border-box; width: 100%; min-height: 52px; margin: 0; padding: 0.5rem 1.1rem; border: 2px solid var(--fv-text);
+    border-radius: 999px; background: #fff; color: #1c1c1f; font: inherit; font-size: 1.0625rem;
   }
-  .fv-dialog .fv-fehler { margin: 0.4rem 0 0.8rem; min-height: 0; font-weight: 700; }
-  .fv-dialog .fv-fehler:empty { margin: 0.5rem 0; }
-  .fv-knopf, .fv-kopie {
-    border: 0; border-radius: 999px; background: var(--fv-knopf); color: var(--fv-knopf-text);
-    font: inherit; font-weight: 700; cursor: pointer;
+  .fv-dialog .fv-fehler { margin: 0.6rem 0 0; font-size: 1rem; font-weight: 700; }
+  .fv-dialog .fv-fehler:empty { display: none; }
+  .fv-dialog .fv-knopf {
+    display: block; width: 100%; min-height: 52px; margin: 0.75rem 0 0; padding: 0.5rem 1.5rem; border: 0; border-radius: 999px;
+    background: var(--fv-knopf); color: var(--fv-knopf-text); font: inherit; font-weight: 700; cursor: pointer;
   }
-  .fv-knopf { min-height: 48px; padding: 0.5rem 1.6rem; }
-  .fv-kopie { padding: 0.25rem 0.9rem; font-size: 1rem; }
-  .fv-dialog .fv-handle { margin-top: 1.2rem; overflow-wrap: anywhere; }
-  .fv-dialog .fv-hinweis { font-size: 1rem; }
-  .fv-zu { padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .fv-dialog .fv-knopf:hover, .fv-dialog .fv-kopie:hover { text-decoration: underline; }
+  .fv-dialog .fv-handle {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem;
+    margin: 1.5rem 0 0; padding: 0.9rem 1.1rem; border-radius: var(--fv-rund); background: var(--fv-karte);
+  }
+  .fv-handle span { flex: 1 0 100%; font-size: 0.9375rem; }
+  .fv-handle strong { flex: 1 1 auto; max-width: 100%; font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .fv-dialog .fv-kopie {
+    flex: none; min-height: 40px; margin: 0; padding: 0.25rem 1.1rem; border: 2px solid currentColor; border-radius: 999px;
+    background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+  }
+  .fv-dialog .fv-hinweis { margin: 1.1rem 0 0; font-size: 0.875rem; text-align: center; }
+  .fv-dialog .fv-zu {
+    position: absolute; top: 0.9rem; right: 0.9rem; display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit;
+    font: inherit; font-size: 1.9rem; line-height: 1; cursor: pointer;
+  }
+  .fv-dialog .fv-zu:hover { background: var(--fv-karte); }
   .fv-dialog :is(button, input):focus-visible { outline: 3px solid var(--fv-akzent); outline-offset: 2px; }
+  @media (max-width: 480px) { .fv-dialog { padding: 1.75rem 1.25rem 1.5rem !important; } .fv-dialog .fv-titel { font-size: 1.75rem; } }
 </style>
 
 <script>
@@ -52,7 +70,8 @@
 
   /* EINSTELLUNGEN */
   var CONFIG = {
-    handle: ''   // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+    handle: '',  // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+    bild: ''     // kleines Bild über dem Titel, zum Beispiel dein Logo. Leer lassen für kein Bild
   };
 
   /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
@@ -124,7 +143,8 @@
     var feld = element('input');
     var fehler = element('p', 'fv-fehler');
     var los = element('button', 'fv-knopf', TEXT.weiter);
-    var zu = element('button', 'fv-zu', TEXT.schliessen);
+    var zu = element('button', 'fv-zu', '×');
+    zu.setAttribute('aria-label', TEXT.schliessen);
     titel.id = 'fv-titel';
     feld.id = 'fv-feld';
     marke.htmlFor = 'fv-feld';
@@ -147,6 +167,13 @@
       try { localStorage.setItem('gb-fediverse', feld.value.trim()); } catch (e) { /* privates Fenster */ }
       gehe(art, ziel);
     });
+    if (CONFIG.bild) {
+      var bild = element('img', 'fv-bild');
+      bild.alt = '';
+      bild.addEventListener('error', function () { bild.remove(); });
+      bild.src = CONFIG.bild;
+      fenster.append(bild);
+    }
     fenster.append(titel, form);
     if (art === 'folgen') {
       var selbst = element('p', 'fv-handle');
@@ -155,7 +182,7 @@
       kopie.addEventListener('click', function () {
         navigator.clipboard.writeText(HANDLE).then(function () { kopie.textContent = TEXT.kopiert; });
       });
-      selbst.append(TEXT.oder + ' ', element('strong', '', HANDLE), ' ', kopie);
+      selbst.append(element('span', '', TEXT.oder), ' ', element('strong', '', HANDLE), ' ', kopie);
       fenster.append(selbst);
     }
     fenster.append(element('p', 'fv-hinweis', TEXT.hinweis), zu);
