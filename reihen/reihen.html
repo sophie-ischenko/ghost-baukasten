@@ -1,0 +1,180 @@
+<!-- ANFANG Reihen. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --rh-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --rh-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --rh-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --rh-text: #1c1c1f;
+    --rh-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --rh-knopf: #1c1c1f;
+    --rh-knopf-text: #ffffff;
+    --rh-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --rh-marker: #fff3bf;
+    --rh-rund: 12px;            /* Rundung der Ecken */
+    --rh-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .rh-box, .rh-weiter {
+    box-sizing: border-box; margin: 0 0 2rem; padding: 1.1rem 1.4rem;
+    border-radius: var(--rh-rund); background: var(--rh-flaeche); color: var(--rh-text);
+    font-size: 1.0625rem; line-height: 1.5;
+  }
+  .rh-weiter { margin: 2.5rem 0 0; }
+  .rh-box summary { cursor: pointer; }
+  .rh-box summary:focus-visible, .rh-box a:focus-visible, .rh-weiter a:focus-visible { outline: 3px solid var(--rh-akzent); outline-offset: 3px; }
+  .rh-teil {
+    display: inline-block; margin-right: 0.7rem; padding: 0.15em 0.7em; border-radius: 999px;
+    background: var(--rh-knopf); color: var(--rh-knopf-text); font-size: 0.875rem; font-weight: 700;
+  }
+  .rh-name { font-weight: 700; }
+  .rh-box ol { margin: 1rem 0 0.2rem; padding-left: 1.5rem; }
+  .rh-box li { margin: 0.4rem 0; }
+  .rh-box a, .rh-weiter a { color: inherit; text-decoration: underline 2px var(--rh-akzent); text-underline-offset: 3px; }
+  .rh-weiter a { display: block; margin-top: 0.6rem; font-family: var(--rh-titelschrift); font-size: 1.4rem; line-height: 1.25; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['reihen']) return;
+  DA['reihen'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    tagAnfang: 'reihe-',                // #Reihe Kochen wird in Ghost zu hash-reihe-kochen
+    reihenfolge: 'published_at asc',    // ältester Teil zuerst
+    aufgeklappt: false,                 // true zeigt die Liste gleich offen
+    schluessel: ''                      // nur nötig, wenn Portal und Suche abgeschaltet sind
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      reihe: 'Reihe',
+      weiter: 'Nächster Teil der Reihe',
+      teil: function (n, alle) { return 'Teil ' + n + ' von ' + alle; },
+      weiterMit: function (n) { return 'Weiter mit Teil ' + n; }
+    },
+    en: {
+      reihe: 'Series',
+      weiter: 'Next part of this series',
+      teil: function (n, alle) { return 'Part ' + n + ' of ' + alle; },
+      weiterMit: function (n) { return 'Continue with part ' + n; }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--rh-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+  /* REIHEN
+     Gib jedem Teil einer Reihe in Ghost dasselbe interne Tag, zum Beispiel
+     "#Reihe Fediverse mit Ghost". Den Rest liest der Code über die Content API aus.
+     Die Reihenfolge ergibt sich aus dem Veröffentlichungsdatum. */
+
+  function starte() {
+    var bereich = document.querySelector(CONFIG.inhalt);
+    var zugang = findeZugang();
+    if (!bereich || !zugang) return;
+    findeTag(zugang).then(function (tag) {
+      if (!tag) return;
+      return hole(zugang, 'posts/', {
+        filter: 'tag:' + tag, order: CONFIG.reihenfolge, limit: '50', include: 'tags', fields: 'id,title,slug,url'
+      }).then(function (daten) { zeige(bereich, daten.posts || [], tag); });
+    }).catch(function (fehler) { console.warn('[Reihen]', fehler); });
+  }
+
+  // Ghost schreibt Adresse und öffentlichen Schlüssel der Content API selbst in die Seite
+  // (für Portal und Suche). Sind beide abgeschaltet, trägst du den Schlüssel in CONFIG ein.
+  function findeZugang() {
+    var skript = document.querySelector('script[data-key][data-api]') || document.querySelector('script[data-key]');
+    var schluessel = CONFIG.schluessel || (skript && skript.getAttribute('data-key'));
+    if (!schluessel) return null;
+    var adresse = (skript && skript.getAttribute('data-api')) || location.origin + '/ghost/api/content/';
+    return { adresse: adresse.replace(/\/?$/, '/'), schluessel: schluessel };
+  }
+
+  function hole(zugang, pfad, angaben) {
+    angaben.key = zugang.schluessel;
+    return fetch(zugang.adresse + pfad + '?' + new URLSearchParams(angaben)).then(function (antwort) {
+      if (!antwort.ok) throw new Error('Content API antwortet mit Status ' + antwort.status);
+      return antwort.json();
+    });
+  }
+
+  // Die meisten Themes schreiben die Tags als Klassen an den body. Sonst wird nachgefragt.
+  function findeTag(zugang) {
+    var klassen = Array.prototype.slice.call(document.body.classList);
+    var anfang = 'hash-' + CONFIG.tagAnfang;
+    var treffer = klassen.filter(function (k) { return k.indexOf('tag-' + anfang) === 0; })[0];
+    if (treffer) return Promise.resolve(treffer.slice(4));
+    var istBeitrag = klassen.indexOf('post-template') > -1 || document.querySelector('meta[property="article:published_time"]');
+    if (!istBeitrag || klassen.some(function (k) { return /^tag-./.test(k) && k !== 'tag-template'; })) return Promise.resolve(null);
+    var slug = location.pathname.split('/').filter(Boolean).pop();
+    return hole(zugang, 'posts/slug/' + slug + '/', { include: 'tags', fields: 'id,slug' }).then(function (daten) {
+      var tag = (daten.posts[0].tags || []).filter(function (t) { return t.slug.indexOf(anfang) === 0; })[0];
+      return tag ? tag.slug : null;
+    });
+  }
+
+  function zeige(bereich, teile, tagSlug) {
+    var slug = location.pathname.split('/').filter(Boolean).pop();
+    var stelle = teile.map(function (t) { return t.slug; }).indexOf(slug);
+    if (stelle < 0 || teile.length < 2) return;
+    var tag = teile[stelle].tags.filter(function (t) { return t.slug === tagSlug; })[0];
+    var name = tag ? tag.name.replace(/^#/, '').replace(new RegExp('^' + CONFIG.tagAnfang.replace('-', '[\\s-]?'), 'i'), '').trim() : '';
+
+    var box = element('aside', 'rh-box');
+    box.setAttribute('aria-label', TEXT.reihe);
+    var klapper = element('details');
+    var kopf = element('summary');
+    kopf.append(element('span', 'rh-teil', TEXT.teil(stelle + 1, teile.length)), element('span', 'rh-name', name));
+    var liste = element('ol');
+    teile.forEach(function (teil, i) {
+      var zeile = element('li');
+      if (i === stelle) {
+        zeile.append(element('strong', '', teil.title));
+        zeile.setAttribute('aria-current', 'page');
+      } else {
+        zeile.append(verweis(teil));
+      }
+      liste.append(zeile);
+    });
+    klapper.append(kopf, liste);
+    klapper.open = CONFIG.aufgeklappt;
+    box.append(klapper);
+    bereich.prepend(box);
+
+    var weiter = teile[stelle + 1];
+    if (!weiter) return;
+    var ende = element('aside', 'rh-weiter');
+    ende.setAttribute('aria-label', TEXT.weiter);
+    ende.append(element('span', 'rh-teil', TEXT.weiterMit(stelle + 2)), verweis(weiter));
+    bereich.append(ende);
+  }
+
+  function verweis(teil) {
+    var link = element('a', '', teil.title);
+    link.href = teil.url;
+    return link;
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    if (name === 'aside') neu.setAttribute('data-gb', '');
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Reihen -->

@@ -1,0 +1,201 @@
+<!-- ANFANG Checklisten. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --ck-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --ck-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --ck-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --ck-text: #1c1c1f;
+    --ck-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --ck-knopf: #1c1c1f;
+    --ck-knopf-text: #ffffff;
+    --ck-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --ck-marker: #fff3bf;
+    --ck-rund: 12px;            /* Rundung der Ecken */
+    --ck-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .ck-box {
+    position: relative; box-sizing: border-box; margin: 1.5rem 0; padding: 1.4rem 1.5rem;
+    border-radius: var(--ck-rund); background: var(--ck-flaeche); color: var(--ck-text);
+  }
+  .ck-balken { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ck-text) 14%, transparent); overflow: hidden; }
+  .ck-balken span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--ck-akzent); transition: width 0.25s ease; }
+  .ck-box .ck-stand { margin: 0.6rem 0 1rem; font-size: 1rem; font-weight: 700; }
+  .ck-box .ck-liste { margin: 0; padding: 0; list-style: none; }
+  .ck-box .ck-liste li { margin: 0; padding: 0; }
+  .ck-box .ck-liste li::before, .ck-box .ck-liste li::marker { content: none; }
+  .ck-box label { display: flex; gap: 0.8rem; align-items: flex-start; padding: 0.55rem 0; cursor: pointer; line-height: 1.5; }
+  .ck-box input {
+    flex: 0 0 auto; width: 1.35rem; height: 1.35rem; margin: 0.1rem 0 0; accent-color: var(--ck-text); cursor: pointer;
+  }
+  .ck-box input:checked + span { text-decoration: line-through; opacity: 0.7; }
+  .ck-box input:focus-visible, .ck-leiste button:focus-visible { outline: 3px solid var(--ck-akzent); outline-offset: 3px; }
+  .ck-box a { color: inherit; }
+  .ck-leiste { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+  .ck-leiste button {
+    min-height: 44px; padding: 0.4rem 1.2rem; border: 0; border-radius: 999px;
+    background: var(--ck-knopf); color: var(--ck-knopf-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .ck-leiste button + button { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+  .ck-box .ck-bild { position: absolute; right: 1.2rem; bottom: 0.8rem; width: 110px; height: auto; margin: 0; }
+  @media (max-width: 520px) { .ck-box .ck-bild { width: 76px; } }
+  @media (prefers-reduced-motion: reduce) { .ck-balken span { transition: none; } }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['checklisten']) return;
+  DA['checklisten'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // So beginnt die Überschrift über der Aufzählung (klein geschrieben):
+    ueberschriften: ['checkliste', 'checklist', 'to-do'],
+    // Kleines Bild, wenn alles abgehakt ist. Leer lassen für kein Bild:
+    bildWennFertig: ''
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      stand: function (n, alle) { return n + ' von ' + alle + ' erledigt'; },
+      fertig: 'Alles erledigt. Gut gemacht!',
+      drucken: 'Liste drucken',
+      zurueck: 'Von vorn anfangen'
+    },
+    en: {
+      stand: function (n, alle) { return n + ' of ' + alle + ' done'; },
+      fertig: 'All done. Well done!',
+      drucken: 'Print list',
+      zurueck: 'Start over'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* CHECKLISTEN
+     Überschrift "Checkliste" und darunter eine normale Aufzählung, mehr brauchst du nicht.
+     Gespeichert wird nur im Browser der Leserin, es geht nichts an einen Server. */
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      bereich.querySelectorAll('h2, h3, h4').forEach(function (ueberschrift, nummer) {
+        var titel = ueberschrift.textContent.trim().toLowerCase();
+        var liste = ueberschrift.nextElementSibling;
+        var passt = CONFIG.ueberschriften.some(function (wort) { return titel.indexOf(wort) === 0; });
+        if (passt && liste && liste.tagName === 'UL') baue(ueberschrift, liste, 'gb-check:' + location.pathname + ':' + nummer);
+      });
+    });
+  }
+
+  function lies(ort) { try { return JSON.parse(localStorage.getItem(ort)) || []; } catch (e) { return []; } }
+  function merke(ort, werte) { try { localStorage.setItem(ort, JSON.stringify(werte)); } catch (e) { /* privates Fenster */ } }
+
+  function baue(ueberschrift, liste, ort) {
+    var erledigt = lies(ort);
+    var kaestchen = [];
+    var huelle = document.createElement('div');
+    huelle.className = 'ck-box';
+    huelle.setAttribute('data-gb', '');
+    liste.before(huelle);
+    liste.classList.add('ck-liste');
+
+    Array.prototype.slice.call(liste.children).forEach(function (zeile) {
+      var text = zeile.textContent.trim();
+      var feld = document.createElement('input');
+      var marke = document.createElement('label');
+      var inhalt = document.createElement('span');
+      feld.type = 'checkbox';
+      feld.checked = erledigt.indexOf(text) > -1;
+      feld.addEventListener('change', aktualisiere);
+      while (zeile.firstChild) inhalt.append(zeile.firstChild);
+      marke.append(feld, inhalt);
+      zeile.append(marke);
+      kaestchen.push({ feld: feld, text: text });
+    });
+
+    var stand = document.createElement('p');
+    stand.className = 'ck-stand';
+    stand.setAttribute('role', 'status');
+    var balken = document.createElement('div');
+    balken.className = 'ck-balken';
+    balken.append(document.createElement('span'));
+    var leiste = document.createElement('div');
+    leiste.className = 'ck-leiste';
+    leiste.append(
+      knopf(TEXT.drucken, drucke),
+      knopf(TEXT.zurueck, function () {
+        kaestchen.forEach(function (k) { k.feld.checked = false; });
+        aktualisiere();
+      })
+    );
+    huelle.append(balken, stand, liste, leiste);
+
+    function aktualisiere() {
+      var fertig = kaestchen.filter(function (k) { return k.feld.checked; });
+      merke(ort, fertig.map(function (k) { return k.text; }));
+      balken.firstChild.style.width = (100 * fertig.length / kaestchen.length) + '%';
+      var alles = fertig.length === kaestchen.length;
+      stand.textContent = alles ? TEXT.fertig : TEXT.stand(fertig.length, kaestchen.length);
+      zeigeBild(alles);
+    }
+
+    // Kleines Bild, sobald alles abgehakt ist (nur wenn in CONFIG eins steht)
+    function zeigeBild(alles) {
+      var bild = huelle.querySelector('.ck-bild');
+      if (!alles || !CONFIG.bildWennFertig) { if (bild) bild.remove(); return; }
+      if (bild) return;
+      bild = document.createElement('img');
+      bild.className = 'ck-bild';
+      bild.alt = '';
+      bild.onerror = function () { bild.remove(); };
+      bild.src = CONFIG.bildWennFertig;
+      huelle.append(bild);
+    }
+
+    // Gedruckt wird nur die Liste, ohne Menü und Artikel
+    function drucke() {
+      var rahmen = document.createElement('iframe');
+      rahmen.style.cssText = 'position:fixed;width:0;height:0;border:0';
+      rahmen.setAttribute('aria-hidden', 'true');
+      document.body.append(rahmen);
+      var d = rahmen.contentDocument;
+      d.title = document.title;
+      var stil = d.createElement('style');
+      stil.textContent = 'body{font:13pt/1.5 sans-serif;margin:2cm}h1{font-size:19pt;line-height:1.25}li{list-style:none;margin:.5em 0}ul{padding:0}p{font-size:10pt;margin-top:2em}';
+      var h = d.createElement('h1');
+      h.textContent = (document.querySelector('h1') || ueberschrift).textContent.trim();
+      var ul = d.createElement('ul');
+      kaestchen.forEach(function (k) {
+        var li = d.createElement('li');
+        li.textContent = (k.feld.checked ? '☑ ' : '☐ ') + k.text;
+        ul.append(li);
+      });
+      var quelle = d.createElement('p');
+      quelle.textContent = location.origin + location.pathname;
+      d.head.append(stil);
+      d.body.append(h, ul, quelle);
+      rahmen.contentWindow.focus();
+      rahmen.contentWindow.print();
+      setTimeout(function () { rahmen.remove(); }, 60000);
+    }
+
+    aktualisiere();
+  }
+
+  function knopf(text, aktion) {
+    var neu = document.createElement('button');
+    neu.type = 'button';
+    neu.textContent = text;
+    neu.addEventListener('click', aktion);
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Checklisten -->

@@ -1,0 +1,204 @@
+<!-- ANFANG Fußnoten. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --fn-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --fn-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --fn-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --fn-text: #1c1c1f;
+    --fn-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --fn-knopf: #1c1c1f;
+    --fn-knopf-text: #ffffff;
+    --fn-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --fn-marker: #fff3bf;
+    --fn-rund: 12px;            /* Rundung der Ecken */
+    --fn-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .fn-zahl {
+    min-width: 1.5em; margin: 0 0.1em 0 0.2em; padding: 0.1em 0.4em;
+    border: 0; border-radius: 999px;
+    background: var(--fn-knopf); color: var(--fn-knopf-text); box-shadow: 0 0 0 1px var(--fn-knopf-rand);
+    font: inherit; font-size: 0.72em; font-weight: 700; line-height: 1.35;
+    position: relative; vertical-align: 0.35em; cursor: pointer;
+    -webkit-user-select: none; user-select: none;
+  }
+  .fn-zahl::after { content: ""; position: absolute; inset: -0.7em -0.5em; } /* größere Tippfläche */
+  .fn-zahl:hover { text-decoration: underline; }
+  .fn-zahl:focus-visible, .fn-zurueck:focus-visible { outline: 3px solid var(--fn-akzent); outline-offset: 2px; }
+  .fn-box {
+    position: fixed; z-index: 9998; box-sizing: border-box;
+    width: max-content; max-width: min(24rem, calc(100vw - 24px)); max-height: 60vh; overflow: auto;
+    padding: 1.1rem 1.3rem; border-radius: var(--fn-rund);
+    background: var(--fn-flaeche); color: var(--fn-text);
+    font-size: 1.0625rem; font-weight: 400; font-style: normal; line-height: 1.55; text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .fn-box[hidden] { display: none; }
+  .fn-box a { color: inherit; text-decoration: underline 2px var(--fn-akzent); text-underline-offset: 3px; }
+  .fn-liste li { scroll-margin-top: 6rem; }
+  .fn-liste li:target { background: var(--fn-marker); }
+  .fn-zahl { scroll-margin-top: 8rem; }
+  .fn-zurueck { text-decoration: none; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['fussnoten']) return;
+  DA['fussnoten'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Unter dieser Überschrift steht die nummerierte Liste (klein geschrieben):
+    ueberschriften: ['fußnoten', 'quellen', 'anmerkungen', 'footnotes', 'sources', 'references', 'notes'],
+    // In diesen Elementen wird [1] nicht ersetzt:
+    ausnahmen: 'a, button, code, pre, h1, h2, h3, h4, h5, h6, script, style, textarea, iframe, [data-gb]'
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: { fussnote: 'Fußnote', zurueck: 'Zurück zur Stelle im Text' },
+    en: { fussnote: 'Footnote', zurueck: 'Back to the text' }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* FUSSNOTEN
+     So schreibst du sie in Ghost: im Text [1], am Ende eine Überschrift "Fußnoten"
+     und darunter eine nummerierte Liste. Ohne JavaScript, im Newsletter und im
+     RSS-Feed bleibt beides ganz normal lesbar. */
+
+  var offen = null;
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich, nummer) {
+      var liste = findeListe(bereich);
+      if (liste) verbinde(bereich, liste, nummer);
+    });
+    document.addEventListener('click', function (ereignis) {
+      if (offen && !offen.box.contains(ereignis.target) && !offen.knopf.contains(ereignis.target)) schliesse();
+    });
+    document.addEventListener('keydown', function (ereignis) {
+      if (ereignis.key === 'Escape' && offen) { var knopf = offen.knopf; schliesse(); knopf.focus(); }
+    });
+    window.addEventListener('scroll', setzePosition, { passive: true });
+    window.addEventListener('resize', setzePosition);
+  }
+
+  // Sucht die Überschrift und die nummerierte Liste direkt darunter
+  function findeListe(bereich) {
+    var treffer = null;
+    bereich.querySelectorAll('h2, h3, h4').forEach(function (ueberschrift) {
+      var titel = ueberschrift.textContent.trim().toLowerCase().replace(/:$/, '');
+      var liste = ueberschrift.nextElementSibling;
+      if (CONFIG.ueberschriften.indexOf(titel) > -1 && liste && liste.tagName === 'OL') treffer = liste;
+    });
+    return treffer;
+  }
+
+  function verbinde(bereich, liste, nummer) {
+    var eintraege = Array.prototype.slice.call(liste.children);
+    var gesehen = {};
+    liste.classList.add('fn-liste');
+    eintraege.forEach(function (eintrag, i) { eintrag.id = 'fn-' + nummer + '-' + (i + 1); });
+
+    var walker = document.createTreeWalker(bereich, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (knoten) {
+        if (liste.contains(knoten) || knoten.parentElement.closest(CONFIG.ausnahmen)) return NodeFilter.FILTER_REJECT;
+        return /\[\d{1,3}\]/.test(knoten.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    var knotenListe = [];
+    while (walker.nextNode()) knotenListe.push(walker.currentNode);
+
+    knotenListe.forEach(function (knoten) {
+      var text = knoten.nodeValue;
+      var fragment = document.createDocumentFragment();
+      var position = 0;
+      text.replace(/\[(\d{1,3})\]/g, function (ganz, zahl, stelle) {
+        var eintrag = eintraege[zahl - 1];
+        if (!eintrag) return ganz;
+        // Das Leerzeichen vor der Zahl fällt weg, damit sie am Wort bleibt
+        fragment.append(text.slice(position, stelle).replace(/\s+$/, ''));
+        gesehen[zahl] = (gesehen[zahl] || 0) + 1;
+        fragment.append(baueZahl(zahl, eintrag, 'fnr-' + nummer + '-' + zahl + '-' + gesehen[zahl]));
+        position = stelle + ganz.length;
+        return ganz;
+      });
+      if (!position) return;
+      fragment.append(text.slice(position));
+      knoten.replaceWith(fragment);
+    });
+
+    // Aus der Liste führt ein Pfeil zurück an die Stelle im Text
+    eintraege.forEach(function (eintrag, i) {
+      if (!gesehen[i + 1]) return;
+      var zurueck = document.createElement('a');
+      zurueck.className = 'fn-zurueck';
+      zurueck.href = '#fnr-' + nummer + '-' + (i + 1) + '-1';
+      zurueck.textContent = '↩';
+      zurueck.setAttribute('aria-label', TEXT.zurueck);
+      eintrag.append('\u00a0', zurueck);
+    });
+  }
+
+  function baueZahl(zahl, eintrag, id) {
+    var fragment = document.createDocumentFragment();
+    var knopf = document.createElement('button');
+    var box = document.createElement('span');
+    var inhalt = document.createElement('span');
+    knopf.type = 'button';
+    knopf.id = id;
+    knopf.className = 'fn-zahl';
+    knopf.textContent = zahl;
+    knopf.setAttribute('aria-label', TEXT.fussnote + ' ' + zahl);
+    knopf.setAttribute('aria-expanded', 'false');
+    knopf.setAttribute('aria-controls', id + '-box');
+    box.id = id + '-box';
+    box.className = 'fn-box';
+    box.hidden = true;
+    box.setAttribute('data-gb', '');
+    eintrag.childNodes.forEach(function (kind) { inhalt.append(kind.cloneNode(true)); });
+    box.append(inhalt);
+
+    var paar = { knopf: knopf, box: box };
+    knopf.addEventListener('click', function () {
+      if (offen === paar) { schliesse(); return; }
+      schliesse();
+      offen = paar;
+      box.hidden = false;
+      knopf.setAttribute('aria-expanded', 'true');
+      setzePosition();
+    });
+    fragment.append(knopf, box);
+    return fragment;
+  }
+
+  function schliesse() {
+    if (!offen) return;
+    offen.box.hidden = true;
+    offen.knopf.setAttribute('aria-expanded', 'false');
+    offen = null;
+  }
+
+  function setzePosition() {
+    if (!offen) return;
+    var rand = 12;
+    var zahl = offen.knopf.getBoundingClientRect();
+    var box = offen.box;
+    var links = Math.max(rand, Math.min(zahl.left - 20, document.documentElement.clientWidth - box.offsetWidth - rand));
+    var oben = zahl.bottom + 10;
+    if (oben + box.offsetHeight > window.innerHeight - rand && zahl.top - 10 - box.offsetHeight > rand) {
+      oben = zahl.top - 10 - box.offsetHeight;
+    }
+    box.style.left = links + 'px';
+    box.style.top = oben + 'px';
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Fußnoten -->

@@ -1,0 +1,90 @@
+<!-- ANFANG Altershinweis. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --ah-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --ah-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --ah-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --ah-text: #1c1c1f;
+    --ah-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --ah-knopf: #1c1c1f;
+    --ah-knopf-text: #ffffff;
+    --ah-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --ah-marker: #fff3bf;
+    --ah-rund: 12px;            /* Rundung der Ecken */
+    --ah-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .ah-box {
+    box-sizing: border-box; margin: 0 0 2rem; padding: 1rem 1.4rem; border-radius: var(--ah-rund);
+    background: var(--ah-hinweis); color: var(--ah-text); font-size: 1.0625rem; line-height: 1.5;
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['altershinweis']) return;
+  DA['altershinweis'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    monate: 12,                    // ab diesem Alter erscheint der Hinweis
+    gemessenAb: 'bearbeitet',      // oder 'veroeffentlicht'
+    nurBei: [],     // Tag-Adressen, bei denen er erscheinen darf. Leer heißt überall
+    nichtBei: []    // Tag-Adressen, bei denen er nie erscheint
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      titel: 'Hinweis zum Alter des Beitrags',
+      hinweis: function (wann) {
+        return 'Diesen Beitrag habe ich zuletzt im ' + wann + ' geprüft. Technik ändert sich schnell, einzelne Angaben können inzwischen überholt sein.';
+      }
+    },
+    en: {
+      titel: 'Note on the age of this post',
+      hinweis: function (wann) {
+        return 'I last checked this post in ' + wann + '. Things change quickly, so some details may be out of date.';
+      }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* ALTERSHINWEIS
+     Ghost schreibt in jeden Beitrag, wann er zuletzt bearbeitet wurde. Liegt das länger
+     zurück als in CONFIG angegeben, erscheint oben ein Hinweis. Speicherst du den Beitrag
+     neu, verschwindet er von allein. */
+
+  function starte() {
+    var bereich = document.querySelector(CONFIG.inhalt);
+    var eigenschaft = CONFIG.gemessenAb === 'veroeffentlicht' ? 'article:published_time' : 'article:modified_time';
+    var angabe = document.querySelector('meta[property="' + eigenschaft + '"]') || document.querySelector('meta[property="article:published_time"]');
+    if (!bereich || !angabe) return;
+
+    function hatTag(slug) { return document.body.classList.contains('tag-' + slug); }
+    if (CONFIG.nichtBei.some(hatTag)) return;
+    if (CONFIG.nurBei.length && !CONFIG.nurBei.some(hatTag)) return;
+
+    var stand = new Date(angabe.content);
+    var grenze = new Date();
+    grenze.setMonth(grenze.getMonth() - CONFIG.monate);
+    if (isNaN(stand) || stand > grenze) return;
+
+    var hinweis = document.createElement('aside');
+    hinweis.className = 'ah-box';
+    hinweis.setAttribute('data-gb', '');
+    hinweis.setAttribute('aria-label', TEXT.titel);
+    var wann = stand.toLocaleDateString(document.documentElement.lang || 'de', { month: 'long', year: 'numeric' });
+    hinweis.textContent = TEXT.hinweis(wann);
+    bereich.prepend(hinweis);
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Altershinweis -->

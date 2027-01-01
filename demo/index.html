@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost-Baukasten, Demo</title>
+<meta property="article:published_time" content="2024-03-01T10:00:00.000Z">
+<meta property="article:modified_time" content="2024-03-01T10:00:00.000Z">
+<style>
+  :root { --ghost-accent-color: #0b7a75; }
+  body { margin: 0; background: #fff; color: #1c1c1f; font: 18px/1.7 system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 20px 120px; }
+  h1, h2 { line-height: 1.2; }
+</style>
+<!-- Nur für die Demo: In Ghost kommen diese Angaben von der Content API -->
+<script data-key="demo" data-api="demo/"></script>
+<script>
+  (function () {
+    var echt = window.fetch;
+    var tag = { slug: 'hash-reihe-demo', name: '#Reihe Ghost-Baukasten' };
+    window.fetch = function (adresse) {
+      if (String(adresse).indexOf('demo/posts/') !== 0) return echt.apply(this, arguments);
+      var hier = location.pathname.split('/').filter(Boolean).pop();
+      return Promise.resolve(new Response(JSON.stringify({ posts: [
+        { slug: 'eins', title: 'Warum kleine Helfer reichen', url: '#', tags: [tag] },
+        { slug: hier, title: 'Alle Helfer auf einer Seite', url: '#', tags: [tag] },
+        { slug: 'drei', title: 'Eigene Farben einstellen', url: '#', tags: [tag] }
+      ] })));
+    };
+  })();
+</script>
+</head>
+<body class="post-template tag-hash-reihe-demo">
+<main>
+  <h1>Alle Helfer auf einer Seite</h1>
+  <div class="gh-content">
+    <p>Diese Seite zeigt die Helfer so, wie sie in einem Ghost-Beitrag aussehen. Fußnoten erkennst du an der kleinen Zahl [1]. Tipp sie einmal an.</p>
+    <p>Markiere diesen Satz mit der Maus oder dem Finger, dann kannst du ihn als Bild teilen.</p>
+    <p>Mit dem Fediverse-Knopf kann man dir <a href="#fediverse-folgen">folgen</a> oder deinen Beitrag <a href="#fediverse-teilen">teilen</a>.</p>
+    <h2>Ein Video, das erst nach dem Klick lädt</h2>
+    <p><a href="https://www.youtube.com/watch?v=aqz-KE-bpKQ">Big Buck Bunny, ein freier Kurzfilm</a></p>
+    <h2>Checkliste</h2>
+    <ul>
+      <li>Code kopiert</li>
+      <li>In den Site footer eingefügt</li>
+      <li>Einen Beitrag geöffnet</li>
+    </ul>
+    <h2>Fußnoten</h2>
+    <ol>
+      <li>Die Quelle steht trotzdem am Ende des Beitrags, hier zum Beispiel <a href="https://ghost.org">ghost.org</a>.</li>
+    </ol>
+  </div>
+</main>
+<!-- ANFANG Ghost-Baukasten, allgemeine Version. Komplett in Code injection, Site footer einfügen. Ersetzt die einzelnen Helfer. Bitte nicht zusätzlich zu ihnen einfügen. -->
+
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --gb-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --gb-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --gb-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --gb-text: #1c1c1f;
+    --gb-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --gb-knopf: #1c1c1f;
+    --gb-knopf-text: #ffffff;
+    --gb-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --gb-marker: #fff3bf;
+    --gb-rund: 12px;            /* Rundung der Ecken */
+    --gb-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  /* Fußnoten */
+.fn-zahl {
+min-width: 1.5em; margin: 0 0.1em 0 0.2em; padding: 0.1em 0.4em;
+border: 0; border-radius: 999px;
+background: var(--gb-knopf); color: var(--gb-knopf-text); box-shadow: 0 0 0 1px var(--gb-knopf-rand);
+font: inherit; font-size: 0.72em; font-weight: 700; line-height: 1.35;
+position: relative; vertical-align: 0.35em; cursor: pointer;
+-webkit-user-select: none; user-select: none;
+}
+.fn-zahl::after { content: ""; position: absolute; inset: -0.7em -0.5em; } /* größere Tippfläche */
+.fn-zahl:hover { text-decoration: underline; }
+.fn-zahl:focus-visible, .fn-zurueck:focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 2px; }
+.fn-box {
+position: fixed; z-index: 9998; box-sizing: border-box;
+width: max-content; max-width: min(24rem, calc(100vw - 24px)); max-height: 60vh; overflow: auto;
+padding: 1.1rem 1.3rem; border-radius: var(--gb-rund);
+background: var(--gb-flaeche); color: var(--gb-text);
+font-size: 1.0625rem; font-weight: 400; font-style: normal; line-height: 1.55; text-align: left;
+overflow-wrap: anywhere;
+}
+.fn-box[hidden] { display: none; }
+.fn-box a { color: inherit; text-decoration: underline 2px var(--gb-akzent); text-underline-offset: 3px; }
+.fn-liste li { scroll-margin-top: 6rem; }
+.fn-liste li:target { background: var(--gb-marker); }
+.fn-zahl { scroll-margin-top: 8rem; }
+.fn-zurueck { text-decoration: none; }
+
+  /* Reihen */
+.rh-box, .rh-weiter {
+box-sizing: border-box; margin: 0 0 2rem; padding: 1.1rem 1.4rem;
+border-radius: var(--gb-rund); background: var(--gb-flaeche); color: var(--gb-text);
+font-size: 1.0625rem; line-height: 1.5;
+}
+.rh-weiter { margin: 2.5rem 0 0; }
+.rh-box summary { cursor: pointer; }
+.rh-box summary:focus-visible, .rh-box a:focus-visible, .rh-weiter a:focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 3px; }
+.rh-teil {
+display: inline-block; margin-right: 0.7rem; padding: 0.15em 0.7em; border-radius: 999px;
+background: var(--gb-knopf); color: var(--gb-knopf-text); font-size: 0.875rem; font-weight: 700;
+}
+.rh-name { font-weight: 700; }
+.rh-box ol { margin: 1rem 0 0.2rem; padding-left: 1.5rem; }
+.rh-box li { margin: 0.4rem 0; }
+.rh-box a, .rh-weiter a { color: inherit; text-decoration: underline 2px var(--gb-akzent); text-underline-offset: 3px; }
+.rh-weiter a { display: block; margin-top: 0.6rem; font-family: var(--gb-titelschrift); font-size: 1.4rem; line-height: 1.25; }
+
+  /* Checklisten */
+.ck-box {
+position: relative; box-sizing: border-box; margin: 1.5rem 0; padding: 1.4rem 1.5rem;
+border-radius: var(--gb-rund); background: var(--gb-flaeche); color: var(--gb-text);
+}
+.ck-balken { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--gb-text) 14%, transparent); overflow: hidden; }
+.ck-balken span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--gb-akzent); transition: width 0.25s ease; }
+.ck-box .ck-stand { margin: 0.6rem 0 1rem; font-size: 1rem; font-weight: 700; }
+.ck-box .ck-liste { margin: 0; padding: 0; list-style: none; }
+.ck-box .ck-liste li { margin: 0; padding: 0; }
+.ck-box .ck-liste li::before, .ck-box .ck-liste li::marker { content: none; }
+.ck-box label { display: flex; gap: 0.8rem; align-items: flex-start; padding: 0.55rem 0; cursor: pointer; line-height: 1.5; }
+.ck-box input {
+flex: 0 0 auto; width: 1.35rem; height: 1.35rem; margin: 0.1rem 0 0; accent-color: var(--gb-text); cursor: pointer;
+}
+.ck-box input:checked + span { text-decoration: line-through; opacity: 0.7; }
+.ck-box input:focus-visible, .ck-leiste button:focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 3px; }
+.ck-box a { color: inherit; }
+.ck-leiste { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+.ck-leiste button {
+min-height: 44px; padding: 0.4rem 1.2rem; border: 0; border-radius: 999px;
+background: var(--gb-knopf); color: var(--gb-knopf-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+}
+.ck-leiste button + button { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+.ck-box .ck-bild { position: absolute; right: 1.2rem; bottom: 0.8rem; width: 110px; height: auto; margin: 0; }
+@media (max-width: 520px) { .ck-box .ck-bild { width: 76px; } }
+@media (prefers-reduced-motion: reduce) { .ck-balken span { transition: none; } }
+
+  /* Zwei-Klick-Einbettung */
+.zk-box {
+box-sizing: border-box; margin: 2rem 0; padding: 1.5rem; border-radius: var(--gb-rund);
+background: var(--gb-flaeche); color: var(--gb-text); font-size: 1.0625rem; line-height: 1.5;
+}
+.zk-box p { margin: 0 0 0.9rem; }
+.zk-box .zk-titel { font-family: var(--gb-titelschrift); font-size: 1.5rem; line-height: 1.25; }
+.zk-knopf {
+min-height: 48px; padding: 0.5rem 1.5rem; border: 0; border-radius: 999px;
+background: var(--gb-knopf); color: var(--gb-knopf-text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.zk-immer { display: flex; gap: 0.7rem; align-items: center; margin: 1rem 0; cursor: pointer; }
+.zk-immer input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--gb-text); }
+.zk-box .zk-fuss { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; margin: 0; font-size: 1rem; }
+.zk-box a { color: inherit; text-decoration: underline 2px var(--gb-akzent); text-underline-offset: 3px; }
+.zk-box iframe { display: block; width: 100%; border: 0; border-radius: calc(var(--gb-rund) / 2); }
+.zk-video iframe { aspect-ratio: 16 / 9; height: auto; }
+.zk-box:has(iframe) { padding: 0.8rem; }
+.zk-aus { margin: 0.7rem 0 0; padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; font-size: 1rem; text-decoration: underline; cursor: pointer; }
+.zk-box :is(button, a, input):focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 3px; }
+
+  /* Fediverse-Knopf */
+.fv-dialog {
+box-sizing: border-box; width: min(30rem, calc(100vw - 24px)); padding: 1.6rem; border: 0;
+border-radius: var(--gb-rund); background: var(--gb-flaeche); color: var(--gb-text);
+font-size: 1.0625rem; line-height: 1.5;
+}
+.fv-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.fv-dialog p { margin: 0 0 1rem; }
+.fv-dialog .fv-titel { font-family: var(--gb-titelschrift); font-size: 1.6rem; line-height: 1.25; }
+.fv-dialog label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
+.fv-dialog input {
+box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.5rem 0.9rem;
+border: 2px solid var(--gb-text); border-radius: 10px; background: #fff; color: #1c1c1f; font: inherit; font-size: 1.0625rem;
+}
+.fv-dialog .fv-fehler { margin: 0.4rem 0 0.8rem; min-height: 0; font-weight: 700; }
+.fv-dialog .fv-fehler:empty { margin: 0.5rem 0; }
+.fv-knopf, .fv-kopie {
+border: 0; border-radius: 999px; background: var(--gb-knopf); color: var(--gb-knopf-text);
+font: inherit; font-weight: 700; cursor: pointer;
+}
+.fv-knopf { min-height: 48px; padding: 0.5rem 1.6rem; }
+.fv-kopie { padding: 0.25rem 0.9rem; font-size: 1rem; }
+.fv-dialog .fv-handle { margin-top: 1.2rem; overflow-wrap: anywhere; }
+.fv-dialog .fv-hinweis { font-size: 1rem; }
+.fv-zu { padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.fv-dialog :is(button, input):focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 2px; }
+
+  /* Zitatkarte */
+.zt-knopf {
+position: absolute; z-index: 9997; min-height: 44px; padding: 0.4rem 1.2rem; border: 0; border-radius: 999px;
+background: var(--gb-knopf); color: var(--gb-knopf-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.zt-knopf[hidden] { display: none; }
+.zt-dialog {
+box-sizing: border-box; width: min(26rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 1rem; border: 0;
+border-radius: var(--gb-rund); background: var(--gb-karte); color: var(--gb-text);
+}
+.zt-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.zt-dialog img { display: block; width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: calc(var(--gb-rund) / 2); }
+.zt-leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; justify-content: center; }
+.zt-leiste button {
+min-height: 44px; padding: 0.3rem 1rem; border: 0; border-radius: 999px; background: transparent; color: inherit;
+font: inherit; font-size: 1rem; font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; cursor: pointer;
+}
+.zt-leiste button:first-child { background: var(--gb-knopf); color: var(--gb-knopf-text); box-shadow: none; }
+.zt-knopf:focus-visible, .zt-leiste button:focus-visible { outline: 3px solid var(--gb-akzent); outline-offset: 2px; }
+
+  /* Altershinweis */
+.ah-box {
+box-sizing: border-box; margin: 0 0 2rem; padding: 1rem 1.4rem; border-radius: var(--gb-rund);
+background: var(--gb-hinweis); color: var(--gb-text); font-size: 1.0625rem; line-height: 1.5;
+}
+</style>
+
+<!-- Fußnoten -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['fussnoten']) return;
+  DA['fussnoten'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // Unter dieser Überschrift steht die nummerierte Liste (klein geschrieben):
+    ueberschriften: ['fußnoten', 'quellen', 'anmerkungen', 'footnotes', 'sources', 'references', 'notes'],
+    // In diesen Elementen wird [1] nicht ersetzt:
+    ausnahmen: 'a, button, code, pre, h1, h2, h3, h4, h5, h6, script, style, textarea, iframe, [data-gb]'
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: { fussnote: 'Fußnote', zurueck: 'Zurück zur Stelle im Text' },
+    en: { fussnote: 'Footnote', zurueck: 'Back to the text' }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+
+var offen = null;
+
+function starte() {
+document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich, nummer) {
+var liste = findeListe(bereich);
+if (liste) verbinde(bereich, liste, nummer);
+});
+document.addEventListener('click', function (ereignis) {
+if (offen && !offen.box.contains(ereignis.target) && !offen.knopf.contains(ereignis.target)) schliesse();
+});
+document.addEventListener('keydown', function (ereignis) {
+if (ereignis.key === 'Escape' && offen) { var knopf = offen.knopf; schliesse(); knopf.focus(); }
+});
+window.addEventListener('scroll', setzePosition, { passive: true });
+window.addEventListener('resize', setzePosition);
+}
+
+function findeListe(bereich) {
+var treffer = null;
+bereich.querySelectorAll('h2, h3, h4').forEach(function (ueberschrift) {
+var titel = ueberschrift.textContent.trim().toLowerCase().replace(/:$/, '');
+var liste = ueberschrift.nextElementSibling;
+if (CONFIG.ueberschriften.indexOf(titel) > -1 && liste && liste.tagName === 'OL') treffer = liste;
+});
+return treffer;
+}
+
+function verbinde(bereich, liste, nummer) {
+var eintraege = Array.prototype.slice.call(liste.children);
+var gesehen = {};
+liste.classList.add('fn-liste');
+eintraege.forEach(function (eintrag, i) { eintrag.id = 'fn-' + nummer + '-' + (i + 1); });
+
+var walker = document.createTreeWalker(bereich, NodeFilter.SHOW_TEXT, {
+acceptNode: function (knoten) {
+if (liste.contains(knoten) || knoten.parentElement.closest(CONFIG.ausnahmen)) return NodeFilter.FILTER_REJECT;
+return /\[\d{1,3}\]/.test(knoten.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+}
+});
+var knotenListe = [];
+while (walker.nextNode()) knotenListe.push(walker.currentNode);
+
+knotenListe.forEach(function (knoten) {
+var text = knoten.nodeValue;
+var fragment = document.createDocumentFragment();
+var position = 0;
+text.replace(/\[(\d{1,3})\]/g, function (ganz, zahl, stelle) {
+var eintrag = eintraege[zahl - 1];
+if (!eintrag) return ganz;
+fragment.append(text.slice(position, stelle).replace(/\s+$/, ''));
+gesehen[zahl] = (gesehen[zahl] || 0) + 1;
+fragment.append(baueZahl(zahl, eintrag, 'fnr-' + nummer + '-' + zahl + '-' + gesehen[zahl]));
+position = stelle + ganz.length;
+return ganz;
+});
+if (!position) return;
+fragment.append(text.slice(position));
+knoten.replaceWith(fragment);
+});
+
+eintraege.forEach(function (eintrag, i) {
+if (!gesehen[i + 1]) return;
+var zurueck = document.createElement('a');
+zurueck.className = 'fn-zurueck';
+zurueck.href = '#fnr-' + nummer + '-' + (i + 1) + '-1';
+zurueck.textContent = '↩';
+zurueck.setAttribute('aria-label', TEXT.zurueck);
+eintrag.append('\u00a0', zurueck);
+});
+}
+
+function baueZahl(zahl, eintrag, id) {
+var fragment = document.createDocumentFragment();
+var knopf = document.createElement('button');
+var box = document.createElement('span');
+var inhalt = document.createElement('span');
+knopf.type = 'button';
+knopf.id = id;
+knopf.className = 'fn-zahl';
+knopf.textContent = zahl;
+knopf.setAttribute('aria-label', TEXT.fussnote + ' ' + zahl);
+knopf.setAttribute('aria-expanded', 'false');
+knopf.setAttribute('aria-controls', id + '-box');
+box.id = id + '-box';
+box.className = 'fn-box';
+box.hidden = true;
+box.setAttribute('data-gb', '');
+eintrag.childNodes.forEach(function (kind) { inhalt.append(kind.cloneNode(true)); });
+box.append(inhalt);
+
+var paar = { knopf: knopf, box: box };
+knopf.addEventListener('click', function () {
+if (offen === paar) { schliesse(); return; }
+schliesse();
+offen = paar;
+box.hidden = false;
+knopf.setAttribute('aria-expanded', 'true');
+setzePosition();
+});
+fragment.append(knopf, box);
+return fragment;
+}
+
+function schliesse() {
+if (!offen) return;
+offen.box.hidden = true;
+offen.knopf.setAttribute('aria-expanded', 'false');
+offen = null;
+}
+
+function setzePosition() {
+if (!offen) return;
+var rand = 12;
+var zahl = offen.knopf.getBoundingClientRect();
+var box = offen.box;
+var links = Math.max(rand, Math.min(zahl.left - 20, document.documentElement.clientWidth - box.offsetWidth - rand));
+var oben = zahl.bottom + 10;
+if (oben + box.offsetHeight > window.innerHeight - rand && zahl.top - 10 - box.offsetHeight > rand) {
+oben = zahl.top - 10 - box.offsetHeight;
+}
+box.style.left = links + 'px';
+box.style.top = oben + 'px';
+}
+
+starte();
+})();
+</script>
+
+<!-- Reihen -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['reihen']) return;
+  DA['reihen'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    tagAnfang: 'reihe-',                // #Reihe Kochen wird in Ghost zu hash-reihe-kochen
+    reihenfolge: 'published_at asc',    // ältester Teil zuerst
+    aufgeklappt: false,                 // true zeigt die Liste gleich offen
+    schluessel: ''                      // nur nötig, wenn Portal und Suche abgeschaltet sind
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      reihe: 'Reihe',
+      weiter: 'Nächster Teil der Reihe',
+      teil: function (n, alle) { return 'Teil ' + n + ' von ' + alle; },
+      weiterMit: function (n) { return 'Weiter mit Teil ' + n; }
+    },
+    en: {
+      reihe: 'Series',
+      weiter: 'Next part of this series',
+      teil: function (n, alle) { return 'Part ' + n + ' of ' + alle; },
+      weiterMit: function (n) { return 'Continue with part ' + n; }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--gb-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+
+function starte() {
+var bereich = document.querySelector(CONFIG.inhalt);
+var zugang = findeZugang();
+if (!bereich || !zugang) return;
+findeTag(zugang).then(function (tag) {
+if (!tag) return;
+return hole(zugang, 'posts/', {
+filter: 'tag:' + tag, order: CONFIG.reihenfolge, limit: '50', include: 'tags', fields: 'id,title,slug,url'
+}).then(function (daten) { zeige(bereich, daten.posts || [], tag); });
+}).catch(function (fehler) { console.warn('[Reihen]', fehler); });
+}
+
+function findeZugang() {
+var skript = document.querySelector('script[data-key][data-api]') || document.querySelector('script[data-key]');
+var schluessel = CONFIG.schluessel || (skript && skript.getAttribute('data-key'));
+if (!schluessel) return null;
+var adresse = (skript && skript.getAttribute('data-api')) || location.origin + '/ghost/api/content/';
+return { adresse: adresse.replace(/\/?$/, '/'), schluessel: schluessel };
+}
+
+function hole(zugang, pfad, angaben) {
+angaben.key = zugang.schluessel;
+return fetch(zugang.adresse + pfad + '?' + new URLSearchParams(angaben)).then(function (antwort) {
+if (!antwort.ok) throw new Error('Content API antwortet mit Status ' + antwort.status);
+return antwort.json();
+});
+}
+
+function findeTag(zugang) {
+var klassen = Array.prototype.slice.call(document.body.classList);
+var anfang = 'hash-' + CONFIG.tagAnfang;
+var treffer = klassen.filter(function (k) { return k.indexOf('tag-' + anfang) === 0; })[0];
+if (treffer) return Promise.resolve(treffer.slice(4));
+var istBeitrag = klassen.indexOf('post-template') > -1 || document.querySelector('meta[property="article:published_time"]');
+if (!istBeitrag || klassen.some(function (k) { return /^tag-./.test(k) && k !== 'tag-template'; })) return Promise.resolve(null);
+var slug = location.pathname.split('/').filter(Boolean).pop();
+return hole(zugang, 'posts/slug/' + slug + '/', { include: 'tags', fields: 'id,slug' }).then(function (daten) {
+var tag = (daten.posts[0].tags || []).filter(function (t) { return t.slug.indexOf(anfang) === 0; })[0];
+return tag ? tag.slug : null;
+});
+}
+
+function zeige(bereich, teile, tagSlug) {
+var slug = location.pathname.split('/').filter(Boolean).pop();
+var stelle = teile.map(function (t) { return t.slug; }).indexOf(slug);
+if (stelle < 0 || teile.length < 2) return;
+var tag = teile[stelle].tags.filter(function (t) { return t.slug === tagSlug; })[0];
+var name = tag ? tag.name.replace(/^#/, '').replace(new RegExp('^' + CONFIG.tagAnfang.replace('-', '[\\s-]?'), 'i'), '').trim() : '';
+
+var box = element('aside', 'rh-box');
+box.setAttribute('aria-label', TEXT.reihe);
+var klapper = element('details');
+var kopf = element('summary');
+kopf.append(element('span', 'rh-teil', TEXT.teil(stelle + 1, teile.length)), element('span', 'rh-name', name));
+var liste = element('ol');
+teile.forEach(function (teil, i) {
+var zeile = element('li');
+if (i === stelle) {
+zeile.append(element('strong', '', teil.title));
+zeile.setAttribute('aria-current', 'page');
+} else {
+zeile.append(verweis(teil));
+}
+liste.append(zeile);
+});
+klapper.append(kopf, liste);
+klapper.open = CONFIG.aufgeklappt;
+box.append(klapper);
+bereich.prepend(box);
+
+var weiter = teile[stelle + 1];
+if (!weiter) return;
+var ende = element('aside', 'rh-weiter');
+ende.setAttribute('aria-label', TEXT.weiter);
+ende.append(element('span', 'rh-teil', TEXT.weiterMit(stelle + 2)), verweis(weiter));
+bereich.append(ende);
+}
+
+function verweis(teil) {
+var link = element('a', '', teil.title);
+link.href = teil.url;
+return link;
+}
+
+function element(name, klasse, text) {
+var neu = document.createElement(name);
+if (klasse) neu.className = klasse;
+if (text) neu.textContent = text;
+if (name === 'aside') neu.setAttribute('data-gb', '');
+return neu;
+}
+
+starte();
+})();
+</script>
+
+<!-- Checklisten -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['checklisten']) return;
+  DA['checklisten'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    // So beginnt die Überschrift über der Aufzählung (klein geschrieben):
+    ueberschriften: ['checkliste', 'checklist', 'to-do'],
+    // Kleines Bild, wenn alles abgehakt ist. Leer lassen für kein Bild:
+    bildWennFertig: ''
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      stand: function (n, alle) { return n + ' von ' + alle + ' erledigt'; },
+      fertig: 'Alles erledigt. Gut gemacht!',
+      drucken: 'Liste drucken',
+      zurueck: 'Von vorn anfangen'
+    },
+    en: {
+      stand: function (n, alle) { return n + ' of ' + alle + ' done'; },
+      fertig: 'All done. Well done!',
+      drucken: 'Print list',
+      zurueck: 'Start over'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+
+function starte() {
+document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+bereich.querySelectorAll('h2, h3, h4').forEach(function (ueberschrift, nummer) {
+var titel = ueberschrift.textContent.trim().toLowerCase();
+var liste = ueberschrift.nextElementSibling;
+var passt = CONFIG.ueberschriften.some(function (wort) { return titel.indexOf(wort) === 0; });
+if (passt && liste && liste.tagName === 'UL') baue(ueberschrift, liste, 'gb-check:' + location.pathname + ':' + nummer);
+});
+});
+}
+
+function lies(ort) { try { return JSON.parse(localStorage.getItem(ort)) || []; } catch (e) { return []; } }
+function merke(ort, werte) { try { localStorage.setItem(ort, JSON.stringify(werte)); } catch (e) { /* privates Fenster */ } }
+
+function baue(ueberschrift, liste, ort) {
+var erledigt = lies(ort);
+var kaestchen = [];
+var huelle = document.createElement('div');
+huelle.className = 'ck-box';
+huelle.setAttribute('data-gb', '');
+liste.before(huelle);
+liste.classList.add('ck-liste');
+
+Array.prototype.slice.call(liste.children).forEach(function (zeile) {
+var text = zeile.textContent.trim();
+var feld = document.createElement('input');
+var marke = document.createElement('label');
+var inhalt = document.createElement('span');
+feld.type = 'checkbox';
+feld.checked = erledigt.indexOf(text) > -1;
+feld.addEventListener('change', aktualisiere);
+while (zeile.firstChild) inhalt.append(zeile.firstChild);
+marke.append(feld, inhalt);
+zeile.append(marke);
+kaestchen.push({ feld: feld, text: text });
+});
+
+var stand = document.createElement('p');
+stand.className = 'ck-stand';
+stand.setAttribute('role', 'status');
+var balken = document.createElement('div');
+balken.className = 'ck-balken';
+balken.append(document.createElement('span'));
+var leiste = document.createElement('div');
+leiste.className = 'ck-leiste';
+leiste.append(
+knopf(TEXT.drucken, drucke),
+knopf(TEXT.zurueck, function () {
+kaestchen.forEach(function (k) { k.feld.checked = false; });
+aktualisiere();
+})
+);
+huelle.append(balken, stand, liste, leiste);
+
+function aktualisiere() {
+var fertig = kaestchen.filter(function (k) { return k.feld.checked; });
+merke(ort, fertig.map(function (k) { return k.text; }));
+balken.firstChild.style.width = (100 * fertig.length / kaestchen.length) + '%';
+var alles = fertig.length === kaestchen.length;
+stand.textContent = alles ? TEXT.fertig : TEXT.stand(fertig.length, kaestchen.length);
+zeigeBild(alles);
+}
+
+function zeigeBild(alles) {
+var bild = huelle.querySelector('.ck-bild');
+if (!alles || !CONFIG.bildWennFertig) { if (bild) bild.remove(); return; }
+if (bild) return;
+bild = document.createElement('img');
+bild.className = 'ck-bild';
+bild.alt = '';
+bild.onerror = function () { bild.remove(); };
+bild.src = CONFIG.bildWennFertig;
+huelle.append(bild);
+}
+
+function drucke() {
+var rahmen = document.createElement('iframe');
+rahmen.style.cssText = 'position:fixed;width:0;height:0;border:0';
+rahmen.setAttribute('aria-hidden', 'true');
+document.body.append(rahmen);
+var d = rahmen.contentDocument;
+d.title = document.title;
+var stil = d.createElement('style');
+stil.textContent = 'body{font:13pt/1.5 sans-serif;margin:2cm}h1{font-size:19pt;line-height:1.25}li{list-style:none;margin:.5em 0}ul{padding:0}p{font-size:10pt;margin-top:2em}';
+var h = d.createElement('h1');
+h.textContent = (document.querySelector('h1') || ueberschrift).textContent.trim();
+var ul = d.createElement('ul');
+kaestchen.forEach(function (k) {
+var li = d.createElement('li');
+li.textContent = (k.feld.checked ? '☑ ' : '☐ ') + k.text;
+ul.append(li);
+});
+var quelle = d.createElement('p');
+quelle.textContent = location.origin + location.pathname;
+d.head.append(stil);
+d.body.append(h, ul, quelle);
+rahmen.contentWindow.focus();
+rahmen.contentWindow.print();
+setTimeout(function () { rahmen.remove(); }, 60000);
+}
+
+aktualisiere();
+}
+
+function knopf(text, aktion) {
+var neu = document.createElement('button');
+neu.type = 'button';
+neu.textContent = text;
+neu.addEventListener('click', aktion);
+return neu;
+}
+
+starte();
+})();
+</script>
+
+<!-- Zwei-Klick-Einbettung -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['zwei-klick']) return;
+  DA['zwei-klick'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    datenschutz: '/privacy/',   // Adresse deiner Datenschutzerklärung, leer lassen für keinen Link
+    // Eigene Anbieter ergänzt du nach dem Muster der Liste ANBIETER weiter unten:
+    weitereAnbieter: []
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      erklaerung: function (n) {
+        return 'Dieser Inhalt kommt von ' + n + '. Er lädt erst, wenn du auf den Knopf drückst. Dann erfährt ' + n + ' unter anderem deine IP-Adresse und kann Cookies setzen.';
+      },
+      videoLaden: 'Video laden',
+      audioLaden: 'Folge laden',
+      immer: function (n) { return 'Inhalte von ' + n + ' hier immer laden'; },
+      ausschalten: function (n) { return 'Nicht mehr automatisch von ' + n + ' laden'; },
+      direkt: function (n) { return 'Direkt bei ' + n + ' öffnen'; },
+      datenschutz: 'Datenschutz'
+    },
+    en: {
+      erklaerung: function (n) {
+        return 'This content is provided by ' + n + '. It only loads when you press the button. ' + n + ' will then receive your IP address and may set cookies.';
+      },
+      videoLaden: 'Load video',
+      audioLaden: 'Load episode',
+      immer: function (n) { return 'Always load content from ' + n + ' here'; },
+      ausschalten: function (n) { return 'Stop loading ' + n + ' automatically'; },
+      direkt: function (n) { return 'Open on ' + n; },
+      datenschutz: 'Privacy'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--gb-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+
+var ANBIETER = [
+{ id: 'youtube', name: 'YouTube', art: 'video',
+muster: /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/,
+adresse: function (t) { return 'https://www.youtube-nocookie.com/embed/' + t[1]; } },
+{ id: 'vimeo', name: 'Vimeo', art: 'video',
+muster: /^https?:\/\/(?:www\.)?vimeo\.com\/(\d+)/,
+adresse: function (t) { return 'https://player.vimeo.com/video/' + t[1] + '?dnt=1'; } },
+{ id: 'spotify', name: 'Spotify', art: 'audio', hoehe: 232,
+muster: /^https?:\/\/open\.spotify\.com\/(?:intl-\w+\/)?(episode|show|track|album|playlist)\/(\w+)/,
+adresse: function (t) { return 'https://open.spotify.com/embed/' + t[1] + '/' + t[2]; } },
+{ id: 'apple', name: 'Apple Podcasts', art: 'audio', hoehe: 175,
+muster: /^https?:\/\/podcasts\.apple\.com\/(.+\?i=\d+.*)$/,
+adresse: function (t) { return 'https://embed.podcasts.apple.com/' + t[1]; } },
+{ id: 'soundcloud', name: 'SoundCloud', art: 'audio', hoehe: 166,
+muster: /^https?:\/\/(?:www\.)?soundcloud\.com\/[\w-]+\/[\w-]+/,
+adresse: function (t) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(t[0]); } }
+].concat(CONFIG.weitereAnbieter);
+
+function darf(id) { try { return localStorage.getItem('gb-laden:' + id) === 'ja'; } catch (e) { return false; } }
+function merke(id, ja) {
+try { if (ja) localStorage.setItem('gb-laden:' + id, 'ja'); else localStorage.removeItem('gb-laden:' + id); } catch (e) { /* privates Fenster */ }
+}
+
+function starte() {
+document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+bereich.querySelectorAll('p').forEach(function (absatz) {
+var links = absatz.querySelectorAll('a[href]');
+if (links.length !== 1 || absatz.textContent.trim() !== links[0].textContent.trim()) return;
+ANBIETER.some(function (anbieter) {
+var treffer = links[0].href.match(anbieter.muster);
+if (treffer) absatz.replaceWith(baue(links[0], anbieter, anbieter.adresse(treffer)));
+return treffer;
+});
+});
+var direkt = bereich.querySelectorAll('.kg-embed-card iframe').length;
+if (direkt) console.info('[Zwei-Klick] ' + direkt + ' Einbettung(en) laden sofort. Ersetze sie durch einen einfachen Link im eigenen Absatz.');
+});
+}
+
+function baue(link, anbieter, adresse) {
+var figur = document.createElement('figure');
+figur.className = 'zk-box zk-' + anbieter.art;
+figur.setAttribute('data-gb', '');
+if (darf(anbieter.id)) lade(false); else frage();
+return figur;
+
+function frage() {
+var titel = element('p', 'zk-titel', link.textContent.trim());
+var text = element('p', 'zk-text', TEXT.erklaerung(anbieter.name));
+var knopf = element('button', 'zk-knopf', anbieter.art === 'video' ? TEXT.videoLaden : TEXT.audioLaden);
+var marke = element('label', 'zk-immer');
+var feld = element('input');
+var fuss = element('p', 'zk-fuss');
+var original = element('a', '', TEXT.direkt(anbieter.name));
+knopf.type = 'button';
+feld.type = 'checkbox';
+marke.append(feld, TEXT.immer(anbieter.name));
+original.href = link.href;
+original.rel = 'noopener';
+fuss.append(original);
+if (CONFIG.datenschutz) {
+var ds = element('a', '', TEXT.datenschutz);
+ds.href = CONFIG.datenschutz;
+fuss.append(ds);
+}
+knopf.addEventListener('click', function () {
+if (feld.checked) merke(anbieter.id, true);
+lade(true);
+});
+figur.replaceChildren(titel, text, knopf, marke, fuss);
+}
+
+function lade(fokus) {
+var rahmen = element('iframe');
+rahmen.title = link.textContent.trim();
+rahmen.allow = 'fullscreen; encrypted-media; picture-in-picture';
+rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
+rahmen.loading = fokus ? 'eager' : 'lazy';
+if (anbieter.hoehe) rahmen.style.height = anbieter.hoehe + 'px';
+rahmen.src = adresse;
+figur.replaceChildren(rahmen);
+if (darf(anbieter.id)) {
+var aus = element('button', 'zk-aus', TEXT.ausschalten(anbieter.name));
+aus.type = 'button';
+aus.addEventListener('click', function () { merke(anbieter.id, false); frage(); });
+figur.append(aus);
+}
+if (fokus) rahmen.focus();
+}
+}
+
+function element(name, klasse, text) {
+var neu = document.createElement(name);
+if (klasse) neu.className = klasse;
+if (text) neu.textContent = text;
+return neu;
+}
+
+starte();
+})();
+</script>
+
+<!-- Fediverse-Knopf -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['fediverse']) return;
+  DA['fediverse'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    handle: ''   // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      folgen: 'Im Fediverse folgen',
+      teilen: 'Im Fediverse teilen',
+      frage: 'Wo bist du zu Hause?',
+      beispiel: '@name@mastodon.social',
+      weiter: 'Weiter zu meinem Server',
+      ungueltig: 'Das sieht noch nicht nach einer Adresse aus. Der Name deines Servers reicht schon, zum Beispiel mastodon.social.',
+      oder: 'Oder such in deiner App nach',
+      kopieren: 'Kopieren',
+      kopiert: 'Kopiert',
+      hinweis: 'Dein Browser merkt sich die Eingabe für das nächste Mal. An diese Website wird sie nicht geschickt.',
+      schliessen: 'Schließen'
+    },
+    en: {
+      folgen: 'Follow on the fediverse',
+      teilen: 'Share on the fediverse',
+      frage: 'Where is your home?',
+      beispiel: '@name@mastodon.social',
+      weiter: 'Continue to my server',
+      ungueltig: 'This does not look like an address yet. The name of your server is enough, for example mastodon.social.',
+      oder: 'Or search in your app for',
+      kopieren: 'Copy',
+      kopiert: 'Copied',
+      hinweis: 'Your browser remembers the address for next time. It is not sent to this website.',
+      schliessen: 'Close'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--gb-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+
+var HANDLE = CONFIG.handle || '@index@' + location.hostname.replace(/^www\./, '');
+var fenster = null;
+
+document.addEventListener('click', function (ereignis) {
+var link = ereignis.target.closest && ereignis.target.closest('a[href$="#fediverse-folgen"], a[href$="#fediverse-teilen"]');
+if (!link) return;
+ereignis.preventDefault();
+oeffne(/teilen$/.test(link.getAttribute('href')) ? 'teilen' : 'folgen');
+});
+
+var anker = location.hash.match(/^#fediverse-(folgen|teilen)$/);
+if (anker) oeffne(anker[1]);
+
+function gemerkt() { try { return localStorage.getItem('gb-fediverse') || ''; } catch (e) { return ''; } }
+
+function oeffne(art) {
+if (fenster) fenster.remove();
+fenster = element('dialog', 'fv-dialog');
+fenster.setAttribute('data-gb', '');
+fenster.setAttribute('aria-labelledby', 'fv-titel');
+var titel = element('p', 'fv-titel', art === 'teilen' ? TEXT.teilen : TEXT.folgen);
+var form = element('form');
+var marke = element('label', '', TEXT.frage);
+var feld = element('input');
+var fehler = element('p', 'fv-fehler');
+var los = element('button', 'fv-knopf', TEXT.weiter);
+var zu = element('button', 'fv-zu', TEXT.schliessen);
+titel.id = 'fv-titel';
+feld.id = 'fv-feld';
+marke.htmlFor = 'fv-feld';
+feld.type = 'text';
+feld.autocomplete = 'off';
+feld.autocapitalize = 'none';
+feld.spellcheck = false;
+feld.placeholder = TEXT.beispiel;
+feld.value = gemerkt();
+fehler.setAttribute('role', 'alert');
+los.type = 'submit';
+zu.type = 'button';
+zu.addEventListener('click', function () { fenster.close(); });
+form.noValidate = true;
+form.append(marke, feld, fehler, los);
+form.addEventListener('submit', function (ereignis) {
+ereignis.preventDefault();
+var ziel = lies(feld.value);
+if (!ziel) { fehler.textContent = TEXT.ungueltig; feld.focus(); return; }
+try { localStorage.setItem('gb-fediverse', feld.value.trim()); } catch (e) { /* privates Fenster */ }
+gehe(art, ziel);
+});
+fenster.append(titel, form);
+if (art === 'folgen') {
+var selbst = element('p', 'fv-handle');
+var kopie = element('button', 'fv-kopie', TEXT.kopieren);
+kopie.type = 'button';
+kopie.addEventListener('click', function () {
+navigator.clipboard.writeText(HANDLE).then(function () { kopie.textContent = TEXT.kopiert; });
+});
+selbst.append(TEXT.oder + ' ', element('strong', '', HANDLE), ' ', kopie);
+fenster.append(selbst);
+}
+fenster.append(element('p', 'fv-hinweis', TEXT.hinweis), zu);
+fenster.addEventListener('click', function (e) { if (e.target === fenster) fenster.close(); });
+document.body.append(fenster);
+fenster.showModal();
+feld.focus();
+}
+
+function lies(eingabe) {
+var text = eingabe.trim().replace(/^https?:\/\//, '');
+var profil = text.match(/^([^\/]+)\/@([\w.-]+)/);
+if (profil) return pruefe(profil[2], profil[1]);
+var teile = text.replace(/\/.*$/, '').replace(/^@/, '').split('@');
+return teile.length === 2 ? pruefe(teile[0], teile[1]) : pruefe('', teile[0]);
+}
+function pruefe(name, server) {
+return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(server) ? { name: name, server: server.toLowerCase() } : null;
+}
+
+function gehe(art, ziel) {
+var basis = 'https://' + ziel.server;
+if (art === 'teilen') {
+var titel = (document.querySelector('h1') || {}).textContent || document.title;
+var kanonisch = document.querySelector('link[rel="canonical"]');
+var text = titel.trim() + '\n\n' + (kanonisch ? kanonisch.href : location.href);
+window.open(basis + '/share?text=' + encodeURIComponent(text), '_blank', 'noopener');
+fenster.close();
+return;
+}
+var standard = basis + '/authorize_interaction?uri=' + encodeURIComponent(HANDLE.replace(/^@/, ''));
+if (!ziel.name) { window.open(standard, '_blank', 'noopener'); fenster.close(); return; }
+var neu = window.open('', '_blank');
+if (neu) neu.opener = null;
+var abbruch = new AbortController();
+var uhr = setTimeout(function () { abbruch.abort(); }, 4000);
+fetch(basis + '/.well-known/webfinger?resource=' + encodeURIComponent('acct:' + ziel.name + '@' + ziel.server), { signal: abbruch.signal })
+.then(function (antwort) { return antwort.json(); })
+.then(function (daten) {
+var eintrag = (daten.links || []).filter(function (l) { return l.rel === 'http://ostatus.org/schema/1.0/subscribe'; })[0];
+var vorlage = eintrag && eintrag.template;
+return /^https:\/\//.test(vorlage || '') ? vorlage.replace('{uri}', encodeURIComponent(HANDLE.replace(/^@/, ''))) : standard;
+})
+.catch(function () { return standard; })
+.then(function (adresse) {
+clearTimeout(uhr);
+if (neu) neu.location.href = adresse; else location.href = adresse;
+fenster.close();
+});
+}
+
+function element(name, klasse, text) {
+var neu = document.createElement(name);
+if (klasse) neu.className = klasse;
+if (text) neu.textContent = text;
+return neu;
+}
+})();
+</script>
+
+<!-- Zitatkarte -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['zitatkarte']) return;
+  DA['zitatkarte'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    mindestens: 20,      // kürzere Auswahl zeigt keinen Knopf
+    hoechstens: 320,     // längere auch nicht
+    absender: '',        // leer lassen für deine Domain
+    schrift: '',         // leer lassen für die Schrift deiner Überschrift
+    gewicht: '700',
+    bild: '',            // kleines Bild unten rechts, zum Beispiel dein Logo (gleiche Domain)
+    farben: [
+      { hintergrund: '#1c1c1f', text: '#ffffff', strich: '#ffffff' },
+      { hintergrund: '#f3f3f5', text: '#1c1c1f', strich: '#1c1c1f' },
+      { hintergrund: '#fff3bf', text: '#1c1c1f', strich: '#1c1c1f' }
+    ]
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      knopf: 'Als Bild teilen',
+      teilen: 'Teilen',
+      laden: 'Herunterladen',
+      farbe: 'Andere Farbe',
+      schliessen: 'Schließen',
+      auf: '„',
+      zu: '“',
+      alt: function (t) { return 'Zitatkarte mit dem Text ' + t; }
+    },
+    en: {
+      knopf: 'Share as image',
+      teilen: 'Share',
+      laden: 'Download',
+      farbe: 'Change colour',
+      schliessen: 'Close',
+      auf: '“',
+      zu: '”',
+      alt: function (t) { return 'Quote card with the text ' + t; }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+
+var knopf = null;
+var auswahl = '';
+var farbe = 0;
+
+document.addEventListener('selectionchange', function () {
+clearTimeout(document.gbZitatUhr);
+document.gbZitatUhr = setTimeout(pruefe, 250);
+});
+
+function pruefe() {
+var s = window.getSelection();
+var text = s ? s.toString().replace(/\s+/g, ' ').trim() : '';
+var ort = s && s.rangeCount ? s.getRangeAt(0).commonAncestorContainer : null;
+var element = ort && (ort.nodeType === 1 ? ort : ort.parentElement);
+var passt = element && element.closest(CONFIG.inhalt) && !element.closest('[data-gb], pre, code, input, textarea');
+if (!passt || text.length < CONFIG.mindestens || text.length > CONFIG.hoechstens) { if (knopf) knopf.hidden = true; return; }
+auswahl = text;
+if (!knopf) {
+knopf = document.createElement('button');
+knopf.type = 'button';
+knopf.className = 'zt-knopf';
+knopf.textContent = TEXT.knopf;
+knopf.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+knopf.addEventListener('click', zeige);
+document.body.append(knopf);
+}
+var rechtecke = s.getRangeAt(0).getClientRects();
+var ende = rechtecke[rechtecke.length - 1] || s.getRangeAt(0).getBoundingClientRect();
+knopf.hidden = false;
+knopf.style.left = Math.max(12, Math.min(ende.left, document.documentElement.clientWidth - knopf.offsetWidth - 12)) + window.scrollX + 'px';
+knopf.style.top = ende.bottom + window.scrollY + 14 + 'px';
+}
+
+function zeige() {
+knopf.hidden = true;
+var fenster = document.createElement('dialog');
+fenster.className = 'zt-dialog';
+fenster.setAttribute('data-gb', '');
+fenster.setAttribute('aria-label', TEXT.knopf);
+var bild = document.createElement('img');
+var leiste = document.createElement('div');
+leiste.className = 'zt-leiste';
+bild.alt = TEXT.alt(auswahl);
+fenster.append(bild, leiste);
+document.body.append(fenster);
+var datei = null;
+
+function male() {
+return zeichne(auswahl, CONFIG.farben[farbe]).then(function (blob) {
+datei = new File([blob], 'zitat.png', { type: 'image/png' });
+if (bild.src) URL.revokeObjectURL(bild.src);
+bild.src = URL.createObjectURL(blob);
+});
+}
+male().then(function () {
+if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+leiste.prepend(schalter(TEXT.teilen, function () {
+navigator.share({ files: [datei], text: location.origin + location.pathname }).catch(function () { /* abgebrochen */ });
+}));
+}
+fenster.showModal();
+});
+leiste.append(
+schalter(TEXT.laden, function () {
+var a = document.createElement('a');
+a.href = bild.src;
+a.download = 'zitat.png';
+a.click();
+}),
+schalter(TEXT.farbe, function () { farbe = (farbe + 1) % CONFIG.farben.length; male(); }),
+schalter(TEXT.schliessen, function () { fenster.close(); })
+);
+fenster.addEventListener('close', function () { URL.revokeObjectURL(bild.src); fenster.remove(); });
+fenster.addEventListener('click', function (e) { if (e.target === fenster) fenster.close(); });
+}
+
+function schalter(text, aktion) {
+var neu = document.createElement('button');
+neu.type = 'button';
+neu.textContent = text;
+neu.addEventListener('click', aktion);
+return neu;
+}
+
+function ladeBild(adresse) {
+return new Promise(function (fertig) {
+if (!adresse) { fertig(null); return; }
+var bild = new Image();
+bild.onload = function () { fertig(bild); };
+bild.onerror = function () { fertig(null); };
+bild.src = adresse;
+});
+}
+
+function zeichne(text, farben) {
+var B = 1080, H = 1350, RAND = 100;
+var h1 = document.querySelector('h1');
+var titelschrift = CONFIG.schrift || (h1 ? getComputedStyle(h1).fontFamily : 'serif');
+var textschrift = getComputedStyle(document.querySelector(CONFIG.inhalt)).fontFamily;
+return Promise.all([ladeBild(CONFIG.bild), document.fonts.ready]).then(function (ergebnis) {
+var figur = ergebnis[0];
+var flaeche = document.createElement('canvas');
+flaeche.width = B;
+flaeche.height = H;
+var c = flaeche.getContext('2d');
+c.fillStyle = farben.hintergrund;
+c.fillRect(0, 0, B, H);
+c.fillStyle = farben.text;
+c.textBaseline = 'alphabetic';
+
+var zitat = TEXT.auf + text.replace(/^["„“‚']|["“”‘']$/g, '') + TEXT.zu;
+var groesse = 96, zeilen, platz = H - 2 * RAND - 320;
+do {
+groesse -= 4;
+c.font = CONFIG.gewicht + ' ' + groesse + 'px ' + titelschrift;
+zeilen = umbrich(c, zitat, B - 2 * RAND);
+} while (zeilen.length * groesse * 1.28 > platz && groesse > 36);
+var y = RAND + groesse;
+zeilen.forEach(function (zeile) { c.fillText(zeile, RAND, y); y += groesse * 1.28; });
+
+c.fillStyle = farben.strich;
+c.fillRect(RAND, H - 300, 120, 10);
+c.fillStyle = farben.text;
+var breite = figur ? B - 2 * RAND - 300 : B - 2 * RAND;
+c.font = '700 34px ' + textschrift;
+var alle = umbrich(c, h1 ? h1.textContent.trim() : document.title, breite);
+var titel = alle.slice(0, 3);
+if (alle.length > 3) titel[2] += ' …';
+titel.forEach(function (zeile, i) { c.fillText(zeile, RAND, H - 232 + i * 44); });
+c.font = '400 34px ' + textschrift;
+c.fillText(CONFIG.absender || location.hostname.replace(/^www\./, ''), RAND, H - 232 + titel.length * 44 + 6);
+if (figur) {
+var fh = 270, fb = fh * (figur.naturalWidth || 440) / (figur.naturalHeight || 470);
+c.drawImage(figur, B - RAND - fb + 30, H - fh - 60, fb, fh);
+}
+return new Promise(function (fertig) { flaeche.toBlob(fertig, 'image/png'); });
+});
+}
+
+function umbrich(c, text, breite) {
+var zeilen = [], zeile = '';
+text.split(' ').forEach(function (wort) {
+var probe = zeile ? zeile + ' ' + wort : wort;
+if (zeile && c.measureText(probe).width > breite) { zeilen.push(zeile); zeile = wort; } else { zeile = probe; }
+});
+zeilen.push(zeile);
+return zeilen;
+}
+})();
+</script>
+
+<!-- Altershinweis -->
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['altershinweis']) return;
+  DA['altershinweis'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    monate: 12,                    // ab diesem Alter erscheint der Hinweis
+    gemessenAb: 'bearbeitet',      // oder 'veroeffentlicht'
+    nurBei: [],     // Tag-Adressen, bei denen er erscheinen darf. Leer heißt überall
+    nichtBei: []    // Tag-Adressen, bei denen er nie erscheint
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      titel: 'Hinweis zum Alter des Beitrags',
+      hinweis: function (wann) {
+        return 'Diesen Beitrag habe ich zuletzt im ' + wann + ' geprüft. Technik ändert sich schnell, einzelne Angaben können inzwischen überholt sein.';
+      }
+    },
+    en: {
+      titel: 'Note on the age of this post',
+      hinweis: function (wann) {
+        return 'I last checked this post in ' + wann + '. Things change quickly, so some details may be out of date.';
+      }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+
+function starte() {
+var bereich = document.querySelector(CONFIG.inhalt);
+var eigenschaft = CONFIG.gemessenAb === 'veroeffentlicht' ? 'article:published_time' : 'article:modified_time';
+var angabe = document.querySelector('meta[property="' + eigenschaft + '"]') || document.querySelector('meta[property="article:published_time"]');
+if (!bereich || !angabe) return;
+
+function hatTag(slug) { return document.body.classList.contains('tag-' + slug); }
+if (CONFIG.nichtBei.some(hatTag)) return;
+if (CONFIG.nurBei.length && !CONFIG.nurBei.some(hatTag)) return;
+
+var stand = new Date(angabe.content);
+var grenze = new Date();
+grenze.setMonth(grenze.getMonth() - CONFIG.monate);
+if (isNaN(stand) || stand > grenze) return;
+
+var hinweis = document.createElement('aside');
+hinweis.className = 'ah-box';
+hinweis.setAttribute('data-gb', '');
+hinweis.setAttribute('aria-label', TEXT.titel);
+var wann = stand.toLocaleDateString(document.documentElement.lang || 'de', { month: 'long', year: 'numeric' });
+hinweis.textContent = TEXT.hinweis(wann);
+bereich.prepend(hinweis);
+}
+
+starte();
+})();
+</script>
+
+<!-- ANFANG Bild-Zoom. Helfer für Ghost. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+
+.gh-content figure img,
+.gh-content > p > img {
+cursor: zoom-in;
+}
+
+.bz-overlay {
+position: fixed;
+inset: 0;
+z-index: 9999;
+display: flex;
+flex-direction: column;
+background: #1c1c1f;
+color: #ffffff;
+opacity: 0;
+transition: opacity 0.18s ease;
+}
+
+.bz-overlay.bz-offen {
+opacity: 1;
+}
+
+.bz-leiste {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+padding: 10px 14px;
+font-size: 14px;
+line-height: 1.3;
+}
+
+.bz-hinweis {
+opacity: 0.75;
+}
+
+.bz-schliessen {
+flex: 0 0 auto;
+width: 44px;
+height: 44px;
+border: 2px solid #ffffff;
+border-radius: 50%;
+background: transparent;
+color: #ffffff;
+font-size: 26px;
+line-height: 1;
+cursor: pointer;
+margin-left: auto;
+}
+
+.bz-schliessen:focus-visible {
+outline: 3px solid #ffffff;
+outline-offset: 3px;
+}
+
+.bz-buehne {
+flex: 1 1 auto;
+overflow: auto;
+-webkit-overflow-scrolling: touch;
+overscroll-behavior: contain;
+display: flex;
+align-items: center;
+cursor: zoom-out;
+}
+
+.bz-bild {
+display: block;
+margin: auto;
+width: min(1600px, 96vw);
+max-width: none;
+height: auto;
+max-height: none;
+border-radius: 6px;
+background: #ffffff;
+}
+
+.bz-text {
+max-width: 760px;
+margin: 0 auto;
+padding: 12px 18px 18px;
+font-size: 15px;
+line-height: 1.5;
+}
+
+.bz-text:empty {
+display: none;
+}
+
+@media (max-width: 760px) {
+.bz-buehne {
+align-items: center;
+justify-content: flex-start;
+}
+.bz-bild {
+width: 900px;
+margin: auto 16px;
+border-radius: 0;
+}
+}
+
+@media (min-width: 761px) {
+.bz-hinweis {
+display: none;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+.bz-overlay {
+transition: none;
+}
+}
+
+html.bz-gesperrt,
+html.bz-gesperrt body {
+overflow: hidden;
+}
+</style>
+<script>
+(function () {
+"use strict";
+var DA = window.gbHelfer = window.gbHelfer || {};
+if (DA['bild-zoom']) return;
+DA['bild-zoom'] = true;
+
+var AUSWAHL = ".gh-content figure img, .gh-content > p > img";
+var overlay = null;
+var ausloeser = null;
+var mitVerlauf = false;
+
+function original(src) {
+return src.replace(/\/size\/w\d+(?:h\d+)?\/(?:format\/[a-z]+\/)?/, "/");
+}
+
+function bildunterschrift(img) {
+var figur = img.closest("figure");
+if (!figur) return "";
+var cap = figur.querySelector("figcaption");
+return cap ? cap.textContent.trim() : "";
+}
+
+function schliessen(vonVerlauf) {
+if (!overlay) return;
+var o = overlay;
+overlay = null;
+o.classList.remove("bz-offen");
+document.documentElement.classList.remove("bz-gesperrt");
+document.removeEventListener("keydown", tasten);
+window.setTimeout(function () {
+if (o.parentNode) o.parentNode.removeChild(o);
+}, 200);
+if (mitVerlauf && !vonVerlauf) {
+mitVerlauf = false;
+history.back();
+}
+mitVerlauf = false;
+if (ausloeser) {
+ausloeser.focus({ preventScroll: true });
+ausloeser = null;
+}
+}
+
+function tasten(e) {
+if (e.key === "Escape") {
+e.preventDefault();
+schliessen(false);
+} else if (e.key === "Tab" && overlay) {
+e.preventDefault();
+overlay.querySelector(".bz-schliessen").focus();
+}
+}
+
+function oeffnen(img) {
+if (overlay) return;
+ausloeser = img;
+
+overlay = document.createElement("div");
+overlay.className = "bz-overlay";
+overlay.setAttribute("role", "dialog");
+overlay.setAttribute("aria-modal", "true");
+overlay.setAttribute("aria-label", "Bild vergrößert");
+
+var leiste = document.createElement("div");
+leiste.className = "bz-leiste";
+
+var hinweis = document.createElement("span");
+hinweis.className = "bz-hinweis";
+hinweis.textContent = "Seitlich wischen oder mit zwei Fingern zoomen";
+
+var knopf = document.createElement("button");
+knopf.type = "button";
+knopf.className = "bz-schliessen";
+knopf.setAttribute("aria-label", "Schließen");
+knopf.textContent = "×";
+knopf.addEventListener("click", function () { schliessen(false); });
+
+leiste.appendChild(hinweis);
+leiste.appendChild(knopf);
+
+var buehne = document.createElement("div");
+buehne.className = "bz-buehne";
+
+var gross = document.createElement("img");
+gross.className = "bz-bild";
+gross.alt = img.alt || "";
+gross.decoding = "async";
+gross.src = img.currentSrc || img.src;
+var voll = original(img.src);
+if (voll !== gross.src) {
+var vorlader = new Image();
+vorlader.onload = function () { gross.src = voll; };
+vorlader.src = voll;
+}
+
+var startX = 0, startY = 0, bewegt = false;
+buehne.addEventListener("pointerdown", function (e) {
+startX = e.clientX; startY = e.clientY; bewegt = false;
+});
+buehne.addEventListener("pointermove", function (e) {
+if (Math.abs(e.clientX - startX) > 8 || Math.abs(e.clientY - startY) > 8) bewegt = true;
+});
+buehne.addEventListener("click", function () {
+if (!bewegt) schliessen(false);
+});
+
+buehne.appendChild(gross);
+
+var text = document.createElement("div");
+text.className = "bz-text";
+text.textContent = bildunterschrift(img);
+
+overlay.appendChild(leiste);
+overlay.appendChild(buehne);
+overlay.appendChild(text);
+document.body.appendChild(overlay);
+
+document.documentElement.classList.add("bz-gesperrt");
+document.addEventListener("keydown", tasten);
+
+try {
+history.pushState({ bildZoom: true }, "");
+mitVerlauf = true;
+} catch (err) {
+mitVerlauf = false;
+}
+
+window.requestAnimationFrame(function () {
+overlay.classList.add("bz-offen");
+knopf.focus({ preventScroll: true });
+gross.addEventListener("load", function mitte() {
+gross.removeEventListener("load", mitte);
+buehne.scrollLeft = (buehne.scrollWidth - buehne.clientWidth) / 2;
+});
+buehne.scrollLeft = (buehne.scrollWidth - buehne.clientWidth) / 2;
+});
+}
+
+window.addEventListener("popstate", function () {
+if (overlay) {
+mitVerlauf = false;
+schliessen(true);
+}
+});
+
+function einrichten() {
+var bilder = document.querySelectorAll(AUSWAHL);
+Array.prototype.forEach.call(bilder, function (img) {
+if (img.closest("a")) return;              // verlinkte Bilder behalten ihren Link
+if (img.closest(".kg-bookmark-card")) return;
+if (img.dataset.bzBereit) return;
+img.dataset.bzBereit = "1";
+img.setAttribute("tabindex", "0");
+img.setAttribute("role", "button");
+img.setAttribute("aria-label", (img.alt ? img.alt + ". " : "") + "Bild vergrößern");
+img.addEventListener("click", function () { oeffnen(img); });
+img.addEventListener("keydown", function (e) {
+if (e.key === "Enter" || e.key === " ") {
+e.preventDefault();
+oeffnen(img);
+}
+});
+});
+}
+
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", einrichten);
+} else {
+einrichten();
+}
+})();
+</script>
+<!-- ENDE Bild-Zoom -->
+
+<!-- ENDE Ghost-Baukasten -->
+
+</body>
+</html>

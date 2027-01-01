@@ -1,0 +1,203 @@
+<!-- ANFANG Entscheidungshilfe. Helfer für Ghost, allgemeine Version. Komplett einfügen: HTML-Karte im Beitrag oder auf einer Seite. -->
+<div id="entscheidungshilfe" class="eh-box">
+  <p>Die Entscheidungshilfe funktioniert nur auf der Website. / This guide only works on the website.</p>
+</div>
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --eh-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --eh-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --eh-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --eh-text: #1c1c1f;
+    --eh-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --eh-knopf: #1c1c1f;
+    --eh-knopf-text: #ffffff;
+    --eh-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --eh-marker: #fff3bf;
+    --eh-rund: 12px;            /* Rundung der Ecken */
+    --eh-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .eh-box {
+    box-sizing: border-box; margin: 2rem 0; padding: 1.6rem; border-radius: var(--eh-rund);
+    background: var(--eh-flaeche); color: var(--eh-text); font-size: 1.0625rem; line-height: 1.5;
+  }
+  .eh-box p { margin: 0 0 1rem; }
+  .eh-box .eh-stand { font-size: 1rem; font-weight: 700; }
+  .eh-box .eh-frage { font-family: var(--eh-titelschrift); font-size: clamp(1.5rem, 5vw, 1.9rem); line-height: 1.25; }
+  .eh-box .eh-frage:focus { outline: none; }
+  .eh-antworten { display: grid; gap: 0.7rem; }
+  .eh-antwort {
+    min-height: 52px; padding: 0.8rem 1.2rem; border: 0; border-radius: calc(var(--eh-rund) * 0.7);
+    background: var(--eh-karte); color: var(--eh-text); font: inherit; text-align: left; cursor: pointer;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+  .eh-antwort:hover { background: var(--eh-knopf); color: var(--eh-knopf-text); }
+  .eh-gewaehlt { box-shadow: inset 0 0 0 2px var(--eh-text); }
+  .eh-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+  .eh-box a { color: inherit; font-weight: 700; text-decoration: underline 2px var(--eh-akzent); text-underline-offset: 3px; }
+  .eh-zurueck { margin-top: 1rem; padding: 0.5rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .eh-box :is(button, a):focus-visible { outline: 3px solid var(--eh-akzent); outline-offset: 3px; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['entscheidungshilfe']) return;
+  DA['entscheidungshilfe'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    knapp: 1,   // bis zu diesem Punkteabstand gilt das Ergebnis als unentschieden
+    fragen: [
+      { frage: 'Was wirst du auf deiner Seite am häufigsten tun?', antworten: [
+        { text: 'Schreiben und veröffentlichen', punkte: { ghost: 3 } },
+        { text: 'Produkte oder Termine verwalten', punkte: { wordpress: 4 } },
+        { text: 'Eher selten etwas ändern', punkte: { wordpress: 1 } }
+      ] },
+      { frage: 'Möchtest du einen Newsletter verschicken?', antworten: [
+        { text: 'Ja, der gehört fest dazu', punkte: { ghost: 2 } },
+        { text: 'Vielleicht später', punkte: { ghost: 1 } },
+        { text: 'Nein', punkte: { wordpress: 1 } }
+      ] },
+      { frage: 'Muss deine Seite mehr können, als gelesen zu werden?', antworten: [
+        { text: 'Ja, zum Beispiel ein Shop oder Buchungen', punkte: { wordpress: 4 } },
+        { text: 'Ein eingebettetes Formular reicht', punkte: { ghost: 1, wordpress: 1 } },
+        { text: 'Nein, es geht um die Inhalte', punkte: { ghost: 2 } }
+      ] },
+      { frage: 'Wer kümmert sich in einem Jahr um die Technik?', antworten: [
+        { text: 'Ich allein, und ich möchte wenig damit zu tun haben', punkte: { ghost: 2 } },
+        { text: 'Jemand, der sich auskennt', punkte: { ghost: 1, wordpress: 1 } }
+      ] },
+      { frage: 'Was gibt es schon?', antworten: [
+        { text: 'Eine WordPress-Seite, die gut läuft', punkte: { wordpress: 2 } },
+        { text: 'Eine Seite, mit der ich unzufrieden bin', punkte: { ghost: 1 } },
+        { text: 'Noch nichts', punkte: { ghost: 1 } }
+      ] }
+    ],
+    ergebnisse: {
+      ghost: {
+        titel: 'Ghost passt gut zu dir',
+        text: ['Bei dir stehen die Texte im Mittelpunkt. Ghost bringt dafür alles mit, auch den Newsletter, und es gibt wenig Technik, die gepflegt werden will.'],
+        links: [{ text: 'Mehr dazu', adresse: '/' }]
+      },
+      wordpress: {
+        titel: 'WordPress ist für dich die bessere Wahl',
+        text: ['Deine Seite soll mehr können, als Texte zu zeigen. Dafür ist WordPress gemacht. Plane von Anfang an jemanden ein, der die Updates im Blick behält.'],
+        links: [{ text: 'Mehr dazu', adresse: '/' }]
+      },
+      unentschieden: {
+        titel: 'Es ist knapp',
+        text: ['Bei dir spricht für beides etwas. Sieh dir beide Systeme einmal in Ruhe an, bevor du dich festlegst.'],
+        links: [{ text: 'Mehr dazu', adresse: '/' }]
+      }
+    }
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      stand: function (n, alle) { return 'Frage ' + n + ' von ' + alle; },
+      ergebnis: 'Dein Ergebnis',
+      zurueck: 'Eine Frage zurück',
+      nochmal: 'Noch einmal von vorn'
+    },
+    en: {
+      stand: function (n, alle) { return 'Question ' + n + ' of ' + alle; },
+      ergebnis: 'Your result',
+      zurueck: 'Previous question',
+      nochmal: 'Start again'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--eh-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+  /* ENTSCHEIDUNGSHILFE
+     Gehört als Ganzes in eine HTML-Karte, genau an die Stelle, an der sie erscheinen soll.
+     Alles läuft im Browser, keine Antwort wird gespeichert oder verschickt.
+     Jede Antwort verteilt Punkte auf die Ergebnisse. Liegen zwei Ergebnisse gleichauf
+     (Abstand bis "knapp"), erscheint das Ergebnis "unentschieden". */
+
+  function starte(huelle) {
+    var antworten = [];
+    huelle.setAttribute('data-gb', '');
+    zeigeFrage(0, false);
+
+    function zeigeFrage(nummer, fokus) {
+      var frage = CONFIG.fragen[nummer];
+      var kopf = element('p', 'eh-stand', TEXT.stand(nummer + 1, CONFIG.fragen.length));
+      var titel = element('p', 'eh-frage', frage.frage);
+      var gruppe = element('div', 'eh-antworten');
+      titel.id = huelle.id + '-frage';
+      titel.tabIndex = -1;
+      gruppe.setAttribute('role', 'group');
+      gruppe.setAttribute('aria-labelledby', titel.id);
+      frage.antworten.forEach(function (antwort, i) {
+        var knopf = element('button', 'eh-antwort', antwort.text);
+        knopf.type = 'button';
+        if (antworten[nummer] === i) knopf.classList.add('eh-gewaehlt');
+        knopf.addEventListener('click', function () {
+          antworten[nummer] = i;
+          if (nummer + 1 < CONFIG.fragen.length) zeigeFrage(nummer + 1, true); else zeigeErgebnis();
+        });
+        gruppe.append(knopf);
+      });
+      huelle.replaceChildren(kopf, titel, gruppe);
+      if (nummer > 0) huelle.append(textknopf(TEXT.zurueck, function () { zeigeFrage(nummer - 1, true); }));
+      if (fokus) titel.focus({ preventScroll: true });
+    }
+
+    function zeigeErgebnis() {
+      var punkte = {};
+      antworten.forEach(function (wahl, nummer) {
+        var werte = CONFIG.fragen[nummer].antworten[wahl].punkte;
+        Object.keys(werte).forEach(function (ziel) { punkte[ziel] = (punkte[ziel] || 0) + werte[ziel]; });
+      });
+      var rang = Object.keys(punkte).sort(function (a, b) { return punkte[b] - punkte[a]; });
+      var abstand = punkte[rang[0]] - (punkte[rang[1]] || 0);
+      var ergebnis = CONFIG.ergebnisse[abstand <= CONFIG.knapp && CONFIG.ergebnisse.unentschieden ? 'unentschieden' : rang[0]];
+
+      var kopf = element('p', 'eh-stand', TEXT.ergebnis);
+      var titel = element('p', 'eh-frage', ergebnis.titel);
+      titel.tabIndex = -1;
+      huelle.replaceChildren(kopf, titel);
+      ergebnis.text.forEach(function (absatz) { huelle.append(element('p', 'eh-text', absatz)); });
+      if (ergebnis.links.length) {
+        var links = element('p', 'eh-links');
+        ergebnis.links.forEach(function (eintrag) {
+          var link = element('a', '', eintrag.text);
+          link.href = eintrag.adresse;
+          links.append(link);
+        });
+        huelle.append(links);
+      }
+      huelle.append(textknopf(TEXT.nochmal, function () { antworten = []; zeigeFrage(0, true); }));
+      titel.focus({ preventScroll: true });
+    }
+  }
+
+  function textknopf(text, aktion) {
+    var neu = element('button', 'eh-zurueck', text);
+    neu.type = 'button';
+    neu.addEventListener('click', aktion);
+    return neu;
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+
+  starte(document.getElementById('entscheidungshilfe'));
+})();
+</script>
+<!-- ENDE Entscheidungshilfe -->

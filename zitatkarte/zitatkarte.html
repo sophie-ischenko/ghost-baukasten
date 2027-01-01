@@ -1,0 +1,244 @@
+<!-- ANFANG Zitatkarte. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --zt-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --zt-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --zt-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --zt-text: #1c1c1f;
+    --zt-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --zt-knopf: #1c1c1f;
+    --zt-knopf-text: #ffffff;
+    --zt-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --zt-marker: #fff3bf;
+    --zt-rund: 12px;            /* Rundung der Ecken */
+    --zt-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .zt-knopf {
+    position: absolute; z-index: 9997; min-height: 44px; padding: 0.4rem 1.2rem; border: 0; border-radius: 999px;
+    background: var(--zt-knopf); color: var(--zt-knopf-text); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  }
+  .zt-knopf[hidden] { display: none; }
+  .zt-dialog {
+    box-sizing: border-box; width: min(26rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 1rem; border: 0;
+    border-radius: var(--zt-rund); background: var(--zt-karte); color: var(--zt-text);
+  }
+  .zt-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .zt-dialog img { display: block; width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: calc(var(--zt-rund) / 2); }
+  .zt-leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; justify-content: center; }
+  .zt-leiste button {
+    min-height: 44px; padding: 0.3rem 1rem; border: 0; border-radius: 999px; background: transparent; color: inherit;
+    font: inherit; font-size: 1rem; font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; cursor: pointer;
+  }
+  .zt-leiste button:first-child { background: var(--zt-knopf); color: var(--zt-knopf-text); box-shadow: none; }
+  .zt-knopf:focus-visible, .zt-leiste button:focus-visible { outline: 3px solid var(--zt-akzent); outline-offset: 2px; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['zitatkarte']) return;
+  DA['zitatkarte'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    mindestens: 20,      // kürzere Auswahl zeigt keinen Knopf
+    hoechstens: 320,     // längere auch nicht
+    absender: '',        // leer lassen für deine Domain
+    schrift: '',         // leer lassen für die Schrift deiner Überschrift
+    gewicht: '700',
+    bild: '',            // kleines Bild unten rechts, zum Beispiel dein Logo (gleiche Domain)
+    farben: [
+      { hintergrund: '#1c1c1f', text: '#ffffff', strich: '#ffffff' },
+      { hintergrund: '#f3f3f5', text: '#1c1c1f', strich: '#1c1c1f' },
+      { hintergrund: '#fff3bf', text: '#1c1c1f', strich: '#1c1c1f' }
+    ]
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      knopf: 'Als Bild teilen',
+      teilen: 'Teilen',
+      laden: 'Herunterladen',
+      farbe: 'Andere Farbe',
+      schliessen: 'Schließen',
+      auf: '„',
+      zu: '“',
+      alt: function (t) { return 'Zitatkarte mit dem Text ' + t; }
+    },
+    en: {
+      knopf: 'Share as image',
+      teilen: 'Share',
+      laden: 'Download',
+      farbe: 'Change colour',
+      schliessen: 'Close',
+      auf: '“',
+      zu: '”',
+      alt: function (t) { return 'Quote card with the text ' + t; }
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  /* ZITATKARTE
+     Markiert jemand einen Satz im Beitrag, erscheint ein kleiner Knopf. Daraus entsteht
+     ein Bild zum Teilen oder Herunterladen. Das Bild wird im Browser gemalt. */
+
+  var knopf = null;
+  var auswahl = '';
+  var farbe = 0;
+
+  document.addEventListener('selectionchange', function () {
+    clearTimeout(document.gbZitatUhr);
+    document.gbZitatUhr = setTimeout(pruefe, 250);
+  });
+
+  function pruefe() {
+    var s = window.getSelection();
+    var text = s ? s.toString().replace(/\s+/g, ' ').trim() : '';
+    var ort = s && s.rangeCount ? s.getRangeAt(0).commonAncestorContainer : null;
+    var element = ort && (ort.nodeType === 1 ? ort : ort.parentElement);
+    var passt = element && element.closest(CONFIG.inhalt) && !element.closest('[data-gb], pre, code, input, textarea');
+    if (!passt || text.length < CONFIG.mindestens || text.length > CONFIG.hoechstens) { if (knopf) knopf.hidden = true; return; }
+    auswahl = text;
+    if (!knopf) {
+      knopf = document.createElement('button');
+      knopf.type = 'button';
+      knopf.className = 'zt-knopf';
+      knopf.textContent = TEXT.knopf;
+      knopf.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+      knopf.addEventListener('click', zeige);
+      document.body.append(knopf);
+    }
+    var rechtecke = s.getRangeAt(0).getClientRects();
+    var ende = rechtecke[rechtecke.length - 1] || s.getRangeAt(0).getBoundingClientRect();
+    knopf.hidden = false;
+    // Auf dem Handy liegt über der Auswahl schon das Menü des Systems, deshalb immer darunter
+    knopf.style.left = Math.max(12, Math.min(ende.left, document.documentElement.clientWidth - knopf.offsetWidth - 12)) + window.scrollX + 'px';
+    knopf.style.top = ende.bottom + window.scrollY + 14 + 'px';
+  }
+
+  function zeige() {
+    knopf.hidden = true;
+    var fenster = document.createElement('dialog');
+    fenster.className = 'zt-dialog';
+    fenster.setAttribute('data-gb', '');
+    fenster.setAttribute('aria-label', TEXT.knopf);
+    var bild = document.createElement('img');
+    var leiste = document.createElement('div');
+    leiste.className = 'zt-leiste';
+    bild.alt = TEXT.alt(auswahl);
+    fenster.append(bild, leiste);
+    document.body.append(fenster);
+    var datei = null;
+
+    function male() {
+      return zeichne(auswahl, CONFIG.farben[farbe]).then(function (blob) {
+        datei = new File([blob], 'zitat.png', { type: 'image/png' });
+        if (bild.src) URL.revokeObjectURL(bild.src);
+        bild.src = URL.createObjectURL(blob);
+      });
+    }
+    male().then(function () {
+      if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+        leiste.prepend(schalter(TEXT.teilen, function () {
+          navigator.share({ files: [datei], text: location.origin + location.pathname }).catch(function () { /* abgebrochen */ });
+        }));
+      }
+      fenster.showModal();
+    });
+    leiste.append(
+      schalter(TEXT.laden, function () {
+        var a = document.createElement('a');
+        a.href = bild.src;
+        a.download = 'zitat.png';
+        a.click();
+      }),
+      schalter(TEXT.farbe, function () { farbe = (farbe + 1) % CONFIG.farben.length; male(); }),
+      schalter(TEXT.schliessen, function () { fenster.close(); })
+    );
+    fenster.addEventListener('close', function () { URL.revokeObjectURL(bild.src); fenster.remove(); });
+    fenster.addEventListener('click', function (e) { if (e.target === fenster) fenster.close(); });
+  }
+
+  function schalter(text, aktion) {
+    var neu = document.createElement('button');
+    neu.type = 'button';
+    neu.textContent = text;
+    neu.addEventListener('click', aktion);
+    return neu;
+  }
+
+  function ladeBild(adresse) {
+    return new Promise(function (fertig) {
+      if (!adresse) { fertig(null); return; }
+      var bild = new Image();
+      bild.onload = function () { fertig(bild); };
+      bild.onerror = function () { fertig(null); };
+      bild.src = adresse;
+    });
+  }
+
+  function zeichne(text, farben) {
+    var B = 1080, H = 1350, RAND = 100;
+    var h1 = document.querySelector('h1');
+    var titelschrift = CONFIG.schrift || (h1 ? getComputedStyle(h1).fontFamily : 'serif');
+    var textschrift = getComputedStyle(document.querySelector(CONFIG.inhalt)).fontFamily;
+    return Promise.all([ladeBild(CONFIG.bild), document.fonts.ready]).then(function (ergebnis) {
+      var figur = ergebnis[0];
+      var flaeche = document.createElement('canvas');
+      flaeche.width = B;
+      flaeche.height = H;
+      var c = flaeche.getContext('2d');
+      c.fillStyle = farben.hintergrund;
+      c.fillRect(0, 0, B, H);
+      c.fillStyle = farben.text;
+      c.textBaseline = 'alphabetic';
+
+      // Schrift so groß wie möglich, aber immer vollständig auf der Karte
+      var zitat = TEXT.auf + text.replace(/^["„“‚']|["“”‘']$/g, '') + TEXT.zu;
+      var groesse = 96, zeilen, platz = H - 2 * RAND - 320;
+      do {
+        groesse -= 4;
+        c.font = CONFIG.gewicht + ' ' + groesse + 'px ' + titelschrift;
+        zeilen = umbrich(c, zitat, B - 2 * RAND);
+      } while (zeilen.length * groesse * 1.28 > platz && groesse > 36);
+      var y = RAND + groesse;
+      zeilen.forEach(function (zeile) { c.fillText(zeile, RAND, y); y += groesse * 1.28; });
+
+      c.fillStyle = farben.strich;
+      c.fillRect(RAND, H - 300, 120, 10);
+      c.fillStyle = farben.text;
+      var breite = figur ? B - 2 * RAND - 300 : B - 2 * RAND;
+      c.font = '700 34px ' + textschrift;
+      var alle = umbrich(c, h1 ? h1.textContent.trim() : document.title, breite);
+      var titel = alle.slice(0, 3);
+      if (alle.length > 3) titel[2] += ' …';
+      titel.forEach(function (zeile, i) { c.fillText(zeile, RAND, H - 232 + i * 44); });
+      c.font = '400 34px ' + textschrift;
+      c.fillText(CONFIG.absender || location.hostname.replace(/^www\./, ''), RAND, H - 232 + titel.length * 44 + 6);
+      if (figur) {
+        var fh = 270, fb = fh * (figur.naturalWidth || 440) / (figur.naturalHeight || 470);
+        c.drawImage(figur, B - RAND - fb + 30, H - fh - 60, fb, fh);
+      }
+      return new Promise(function (fertig) { flaeche.toBlob(fertig, 'image/png'); });
+    });
+  }
+
+  function umbrich(c, text, breite) {
+    var zeilen = [], zeile = '';
+    text.split(' ').forEach(function (wort) {
+      var probe = zeile ? zeile + ' ' + wort : wort;
+      if (zeile && c.measureText(probe).width > breite) { zeilen.push(zeile); zeile = wort; } else { zeile = probe; }
+    });
+    zeilen.push(zeile);
+    return zeilen;
+  }
+})();
+</script>
+<!-- ENDE Zitatkarte -->

@@ -1,0 +1,120 @@
+<!-- ANFANG Glossar. Erklärt Fachwörter im Beitrag. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+
+.gl-term{border-bottom:1.5px dashed currentColor;cursor:help;text-decoration:none}
+.gl-term:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.gl-box{position:absolute;z-index:99999;width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:2px solid #111;border-radius:12px;padding:.7rem .9rem .8rem;background:#fff;color:#111;border-color:#111;box-shadow:3px 3px 0 #111;font-size:15px;line-height:1.45;font-style:normal;font-weight:400;text-align:left;letter-spacing:0}
+.gl-box[hidden]{display:none}
+.gl-box .gl-wort{display:inline-block;background:#eee;border:1.5px solid currentColor;border-radius:999px;padding:0 .6rem;font-weight:700;font-size:.85em;margin:0 0 .45rem}
+.gl-box p{margin:0 0 .5rem;font-size:.95em}
+.gl-box a{color:inherit;font-weight:700;font-size:.85em;text-decoration:underline}
+</style>
+<script>
+(function(){
+  "use strict";
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['glossar']) return;
+  DA['glossar'] = true;
+  var inhalt=".gh-content";                 /* Textbereich der Artikel im Theme, bei Bedarf anpassen */
+  var glossarPfad="/glossar/";               /* Adresse der Glossarseite */
+  /* Farben der Box. Leer lassen = automatisch aus deiner Seite (Hintergrund, Textfarbe, Akzentfarbe von Ghost).
+     Zum Festlegen z. B. hintergrund:"#F6F0E7", text:"#241914", akzent:"#728AFF" */
+  var farben={hintergrund:"",text:"",akzent:""};
+
+  var b=document.body;
+  if(!b||!b.classList.contains("post-template")) return;       /* nur Artikel, nicht Seiten oder Übersichten */
+  if(location.pathname.replace(/\/+$/,"")===glossarPfad.replace(/\/+$/,"")) return;
+  var kandidaten=[inhalt,".post-content",".article-content","article .content","main article"];
+  var wurzel=null;
+  for(var i=0;i<kandidaten.length&&!wurzel;i++) wurzel=document.querySelector(kandidaten[i]);
+  if(!wurzel) return;
+
+  function slug(t){return t.toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");}
+  function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
+
+  fetch(glossarPfad,{credentials:"omit"}).then(function(r){return r.ok?r.text():Promise.reject();}).then(function(html){
+    var doc=new DOMParser().parseFromString(html,"text/html");
+    var gw=null;
+    for(var i=0;i<kandidaten.length&&!gw;i++) gw=doc.querySelector(kandidaten[i]);
+    if(!gw) return;
+    var eintraege={},varianten=[];
+    gw.querySelectorAll("h2,h3").forEach(function(h){
+      var titel=h.textContent.trim(); if(!titel) return;
+      var p=h.nextElementSibling; while(p&&p.tagName!=="P"){ if(/^H[1-6]$/.test(p.tagName)) {p=null;break;} p=p.nextElementSibling; }
+      if(!p) return;
+      var text=p.textContent.trim(); if(!text) return;
+      var id=h.id||slug(titel);
+      titel.split(/\s+\/\s+/).forEach(function(v){
+        v=v.trim(); if(!v||eintraege[v]) return;
+        eintraege[v]={wort:titel.split(/\s+\/\s+/)[0].trim(),text:text,id:id}; varianten.push(v);
+      });
+    });
+    if(!varianten.length) return;
+    varianten.sort(function(a,b){return b.length-a.length;});
+    var re=new RegExp("(^|[^\\p{L}\\p{N}-])("+varianten.map(esc).join("|")+")((?:en|er|es|e|n|s)?)(?![\\p{L}\\p{N}])","gu");
+    var benutzt={};
+    var verboten="H1,H2,H3,H4,H5,H6,A,CODE,PRE,BUTTON,SCRIPT,STYLE,TEXTAREA,FIGCAPTION,.kg-card,.kg-bookmark-card,.gl-term";
+    var tw=document.createTreeWalker(wurzel,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+      if(!n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      var el=n.parentElement; return el&&el.closest(verboten)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;}});
+    var knoten=[]; while(tw.nextNode()) knoten.push(tw.currentNode);
+    knoten.forEach(function(n){
+      var t=n.nodeValue,pos=0,frag=document.createDocumentFragment(),gefunden=false,m;
+      re.lastIndex=0;
+      while((m=re.exec(t))){
+        var v=m[2];
+        if(benutzt[eintraege[v].id]) continue;
+        benutzt[eintraege[v].id]=true; gefunden=true;
+        var start=m.index+m[1].length;
+        frag.appendChild(document.createTextNode(t.slice(pos,start)));
+        var s=document.createElement("span"); s.className="gl-term"; s.tabIndex=0; s.setAttribute("role","button");
+        s.setAttribute("data-gl",v); s.textContent=m[2]+m[3]; frag.appendChild(s);
+        pos=start+m[2].length+m[3].length;
+      }
+      if(gefunden){frag.appendChild(document.createTextNode(t.slice(pos)));n.parentNode.replaceChild(frag,n);}
+    });
+    if(!wurzel.querySelector(".gl-term")) return;
+
+    function rgb(c){var m=(c||"").match(/\d+(\.\d+)?/g);return m&&m.length>=3&&!(m.length>3&&+m[3]===0)?[+m[0],+m[1],+m[2]]:null;}
+    function hell(c){c=rgb(c);return c?(0.299*c[0]+0.587*c[1]+0.114*c[2])/255:null;}
+    function farbeVon(el,eig){var f=getComputedStyle(el)[eig];return rgb(f)?f:null;}
+    var bg=farben.hintergrund||farbeVon(document.body,"backgroundColor")||farbeVon(document.documentElement,"backgroundColor")||"#ffffff";
+    var tx=farben.text||farbeVon(document.body,"color")||"#111111";
+    var ak=farben.akzent||getComputedStyle(document.documentElement).getPropertyValue("--ghost-accent-color").trim()||"";
+    var akHell=ak?hell((function(){var t=document.createElement("i");t.style.color=ak;document.body.appendChild(t);var c=getComputedStyle(t).color;t.remove();return c;})()):null;
+    var box=document.createElement("div"); box.className="gl-box"; box.hidden=true;
+    box.style.background=bg; box.style.color=tx; box.style.borderColor=tx; box.style.boxShadow="3px 3px 0 "+tx;
+    var kopfBg=ak||"transparent", kopfTx=ak?(akHell>0.6?"#111":"#fff"):tx; box.setAttribute("role","tooltip"); document.body.appendChild(box);
+    var offen=null,timer=null,seit=0;
+    function zu(){box.hidden=true;offen=null;}
+    function auf(el){
+      clearTimeout(timer);
+      var e=eintraege[el.getAttribute("data-gl")]; if(!e) return;
+      box.innerHTML=""; var w=document.createElement("div"); w.className="gl-wort"; w.textContent=e.wort; w.style.background=kopfBg; w.style.color=kopfTx; w.style.borderColor=ak?kopfTx:tx; box.appendChild(w);
+      var p=document.createElement("p"); p.textContent=e.text; box.appendChild(p);
+      var a=document.createElement("a"); a.href=glossarPfad+"#"+e.id; a.textContent="Zum Glossar"; box.appendChild(a);
+      if(offen!==el||box.hidden) seit=Date.now();
+      box.hidden=false; offen=el;
+      var r=el.getBoundingClientRect(),sx=window.pageXOffset,sy=window.pageYOffset,bw=box.offsetWidth,bh=box.offsetHeight;
+      var x=Math.max(12,Math.min(r.left,window.innerWidth-bw-12))+sx;
+      var y=(r.bottom+bh+16>window.innerHeight&&r.top>bh+16)?r.top-bh-8+sy:r.bottom+8+sy;
+      box.style.left=x+"px"; box.style.top=y+"px";
+    }
+    function verzoegertZu(){clearTimeout(timer);timer=setTimeout(zu,180);}
+    wurzel.querySelectorAll(".gl-term").forEach(function(el){
+      el.addEventListener("mouseenter",function(){auf(el);});
+      el.addEventListener("mouseleave",verzoegertZu);
+      el.addEventListener("focus",function(){auf(el);});
+      el.addEventListener("click",function(ev){ev.stopPropagation(); if(offen===el&&!box.hidden&&Date.now()-seit>500){zu();}else{auf(el);}});
+      el.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();auf(el);}});
+    });
+    box.addEventListener("mouseenter",function(){clearTimeout(timer);});
+    box.addEventListener("mouseleave",verzoegertZu);
+    document.addEventListener("click",function(ev){if(!box.contains(ev.target)) zu();});
+    document.addEventListener("keydown",function(ev){if(ev.key==="Escape") zu();});
+    window.addEventListener("scroll",function(){ if(!box.hidden&&offen) auf(offen);},{passive:true});
+  }).catch(function(){});
+})();
+</script>
+<!-- ENDE Glossar -->

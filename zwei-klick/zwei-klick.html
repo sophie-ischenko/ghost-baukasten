@@ -1,0 +1,195 @@
+<!-- ANFANG Zwei-Klick-Einbettung. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --zk-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --zk-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --zk-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --zk-text: #1c1c1f;
+    --zk-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --zk-knopf: #1c1c1f;
+    --zk-knopf-text: #ffffff;
+    --zk-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --zk-marker: #fff3bf;
+    --zk-rund: 12px;            /* Rundung der Ecken */
+    --zk-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .zk-box {
+    box-sizing: border-box; margin: 2rem 0; padding: 1.5rem; border-radius: var(--zk-rund);
+    background: var(--zk-flaeche); color: var(--zk-text); font-size: 1.0625rem; line-height: 1.5;
+  }
+  .zk-box p { margin: 0 0 0.9rem; }
+  .zk-box .zk-titel { font-family: var(--zk-titelschrift); font-size: 1.5rem; line-height: 1.25; }
+  .zk-knopf {
+    min-height: 48px; padding: 0.5rem 1.5rem; border: 0; border-radius: 999px;
+    background: var(--zk-knopf); color: var(--zk-knopf-text); font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .zk-immer { display: flex; gap: 0.7rem; align-items: center; margin: 1rem 0; cursor: pointer; }
+  .zk-immer input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--zk-text); }
+  .zk-box .zk-fuss { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; margin: 0; font-size: 1rem; }
+  .zk-box a { color: inherit; text-decoration: underline 2px var(--zk-akzent); text-underline-offset: 3px; }
+  .zk-box iframe { display: block; width: 100%; border: 0; border-radius: calc(var(--zk-rund) / 2); }
+  .zk-video iframe { aspect-ratio: 16 / 9; height: auto; }
+  .zk-box:has(iframe) { padding: 0.8rem; }
+  .zk-aus { margin: 0.7rem 0 0; padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; font-size: 1rem; text-decoration: underline; cursor: pointer; }
+  .zk-box :is(button, a, input):focus-visible { outline: 3px solid var(--zk-akzent); outline-offset: 3px; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['zwei-klick']) return;
+  DA['zwei-klick'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    inhalt: '.gh-content, .post-content, .post__content, .entry-content, .c-content',   // Textbereich deines Themes
+    datenschutz: '/privacy/',   // Adresse deiner Datenschutzerklärung, leer lassen für keinen Link
+    // Eigene Anbieter ergänzt du nach dem Muster der Liste ANBIETER weiter unten:
+    weitereAnbieter: []
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      erklaerung: function (n) {
+        return 'Dieser Inhalt kommt von ' + n + '. Er lädt erst, wenn du auf den Knopf drückst. Dann erfährt ' + n + ' unter anderem deine IP-Adresse und kann Cookies setzen.';
+      },
+      videoLaden: 'Video laden',
+      audioLaden: 'Folge laden',
+      immer: function (n) { return 'Inhalte von ' + n + ' hier immer laden'; },
+      ausschalten: function (n) { return 'Nicht mehr automatisch von ' + n + ' laden'; },
+      direkt: function (n) { return 'Direkt bei ' + n + ' öffnen'; },
+      datenschutz: 'Datenschutz'
+    },
+    en: {
+      erklaerung: function (n) {
+        return 'This content is provided by ' + n + '. It only loads when you press the button. ' + n + ' will then receive your IP address and may set cookies.';
+      },
+      videoLaden: 'Load video',
+      audioLaden: 'Load episode',
+      immer: function (n) { return 'Always load content from ' + n + ' here'; },
+      ausschalten: function (n) { return 'Stop loading ' + n + ' automatically'; },
+      direkt: function (n) { return 'Open on ' + n; },
+      datenschutz: 'Privacy'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--zk-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+  /* ZWEI-KLICK-EINBETTUNG
+     Schreib in Ghost einen eigenen Absatz, der nur aus einem Link zum Video oder zur
+     Podcast-Folge besteht. Nimm dafür NICHT die Einbettung von Ghost, denn die lädt
+     sofort. Im Newsletter und ohne JavaScript bleibt es ein normaler Link. */
+
+  var ANBIETER = [
+    { id: 'youtube', name: 'YouTube', art: 'video',
+      muster: /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/,
+      adresse: function (t) { return 'https://www.youtube-nocookie.com/embed/' + t[1]; } },
+    { id: 'vimeo', name: 'Vimeo', art: 'video',
+      muster: /^https?:\/\/(?:www\.)?vimeo\.com\/(\d+)/,
+      adresse: function (t) { return 'https://player.vimeo.com/video/' + t[1] + '?dnt=1'; } },
+    { id: 'spotify', name: 'Spotify', art: 'audio', hoehe: 232,
+      muster: /^https?:\/\/open\.spotify\.com\/(?:intl-\w+\/)?(episode|show|track|album|playlist)\/(\w+)/,
+      adresse: function (t) { return 'https://open.spotify.com/embed/' + t[1] + '/' + t[2]; } },
+    { id: 'apple', name: 'Apple Podcasts', art: 'audio', hoehe: 175,
+      muster: /^https?:\/\/podcasts\.apple\.com\/(.+\?i=\d+.*)$/,
+      adresse: function (t) { return 'https://embed.podcasts.apple.com/' + t[1]; } },
+    { id: 'soundcloud', name: 'SoundCloud', art: 'audio', hoehe: 166,
+      muster: /^https?:\/\/(?:www\.)?soundcloud\.com\/[\w-]+\/[\w-]+/,
+      adresse: function (t) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(t[0]); } }
+  ].concat(CONFIG.weitereAnbieter);
+
+  function darf(id) { try { return localStorage.getItem('gb-laden:' + id) === 'ja'; } catch (e) { return false; } }
+  function merke(id, ja) {
+    try { if (ja) localStorage.setItem('gb-laden:' + id, 'ja'); else localStorage.removeItem('gb-laden:' + id); } catch (e) { /* privates Fenster */ }
+  }
+
+  function starte() {
+    document.querySelectorAll(CONFIG.inhalt).forEach(function (bereich) {
+      bereich.querySelectorAll('p').forEach(function (absatz) {
+        var links = absatz.querySelectorAll('a[href]');
+        if (links.length !== 1 || absatz.textContent.trim() !== links[0].textContent.trim()) return;
+        ANBIETER.some(function (anbieter) {
+          var treffer = links[0].href.match(anbieter.muster);
+          if (treffer) absatz.replaceWith(baue(links[0], anbieter, anbieter.adresse(treffer)));
+          return treffer;
+        });
+      });
+      // Hinweis für dich in der Browser-Konsole, falls noch direkte Einbettungen im Beitrag stecken
+      var direkt = bereich.querySelectorAll('.kg-embed-card iframe').length;
+      if (direkt) console.info('[Zwei-Klick] ' + direkt + ' Einbettung(en) laden sofort. Ersetze sie durch einen einfachen Link im eigenen Absatz.');
+    });
+  }
+
+  function baue(link, anbieter, adresse) {
+    var figur = document.createElement('figure');
+    figur.className = 'zk-box zk-' + anbieter.art;
+    figur.setAttribute('data-gb', '');
+    if (darf(anbieter.id)) lade(false); else frage();
+    return figur;
+
+    function frage() {
+      var titel = element('p', 'zk-titel', link.textContent.trim());
+      var text = element('p', 'zk-text', TEXT.erklaerung(anbieter.name));
+      var knopf = element('button', 'zk-knopf', anbieter.art === 'video' ? TEXT.videoLaden : TEXT.audioLaden);
+      var marke = element('label', 'zk-immer');
+      var feld = element('input');
+      var fuss = element('p', 'zk-fuss');
+      var original = element('a', '', TEXT.direkt(anbieter.name));
+      knopf.type = 'button';
+      feld.type = 'checkbox';
+      marke.append(feld, TEXT.immer(anbieter.name));
+      original.href = link.href;
+      original.rel = 'noopener';
+      fuss.append(original);
+      if (CONFIG.datenschutz) {
+        var ds = element('a', '', TEXT.datenschutz);
+        ds.href = CONFIG.datenschutz;
+        fuss.append(ds);
+      }
+      knopf.addEventListener('click', function () {
+        if (feld.checked) merke(anbieter.id, true);
+        lade(true);
+      });
+      figur.replaceChildren(titel, text, knopf, marke, fuss);
+    }
+
+    function lade(fokus) {
+      var rahmen = element('iframe');
+      rahmen.title = link.textContent.trim();
+      rahmen.allow = 'fullscreen; encrypted-media; picture-in-picture';
+      rahmen.referrerPolicy = 'strict-origin-when-cross-origin';
+      rahmen.loading = fokus ? 'eager' : 'lazy';
+      if (anbieter.hoehe) rahmen.style.height = anbieter.hoehe + 'px';
+      rahmen.src = adresse;
+      figur.replaceChildren(rahmen);
+      if (darf(anbieter.id)) {
+        var aus = element('button', 'zk-aus', TEXT.ausschalten(anbieter.name));
+        aus.type = 'button';
+        aus.addEventListener('click', function () { merke(anbieter.id, false); frage(); });
+        figur.append(aus);
+      }
+      if (fokus) rahmen.focus();
+    }
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+
+  starte();
+})();
+</script>
+<!-- ENDE Zwei-Klick-Einbettung -->

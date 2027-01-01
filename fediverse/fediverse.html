@@ -1,0 +1,220 @@
+<!-- ANFANG Fediverse-Knopf. Helfer für Ghost, allgemeine Version. Komplett einfügen: Code injection, Site footer. Steht dort schon etwas, kommt dieser Block vollständig darunter. -->
+<style>
+  /* Farben, hier passt du alles an dein Theme an */
+  :root {
+    --fv-flaeche: #f3f3f5;      /* Hintergrund der Boxen */
+    --fv-karte: #ffffff;        /* hellere Fläche innerhalb einer Box */
+    --fv-hinweis: #f3f3f5;      /* Hintergrund von Hinweisen */
+    --fv-text: #1c1c1f;
+    --fv-akzent: var(--ghost-accent-color, #1c1c1f);   /* Akzentfarbe aus deinen Ghost-Einstellungen */
+    --fv-knopf: #1c1c1f;
+    --fv-knopf-text: #ffffff;
+    --fv-knopf-rand: #ffffff;   /* feiner Rand, damit Knöpfe auch in dunklen Themes auffallen */
+    --fv-marker: #fff3bf;
+    --fv-rund: 12px;            /* Rundung der Ecken */
+    --fv-titelschrift: inherit; /* wird automatisch von deiner Überschrift übernommen */
+  }
+
+  .fv-dialog {
+    box-sizing: border-box; width: min(30rem, calc(100vw - 24px)); padding: 1.6rem; border: 0;
+    border-radius: var(--fv-rund); background: var(--fv-flaeche); color: var(--fv-text);
+    font-size: 1.0625rem; line-height: 1.5;
+  }
+  .fv-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .fv-dialog p { margin: 0 0 1rem; }
+  .fv-dialog .fv-titel { font-family: var(--fv-titelschrift); font-size: 1.6rem; line-height: 1.25; }
+  .fv-dialog label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
+  .fv-dialog input {
+    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.5rem 0.9rem;
+    border: 2px solid var(--fv-text); border-radius: 10px; background: #fff; color: #1c1c1f; font: inherit; font-size: 1.0625rem;
+  }
+  .fv-dialog .fv-fehler { margin: 0.4rem 0 0.8rem; min-height: 0; font-weight: 700; }
+  .fv-dialog .fv-fehler:empty { margin: 0.5rem 0; }
+  .fv-knopf, .fv-kopie {
+    border: 0; border-radius: 999px; background: var(--fv-knopf); color: var(--fv-knopf-text);
+    font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .fv-knopf { min-height: 48px; padding: 0.5rem 1.6rem; }
+  .fv-kopie { padding: 0.25rem 0.9rem; font-size: 1rem; }
+  .fv-dialog .fv-handle { margin-top: 1.2rem; overflow-wrap: anywhere; }
+  .fv-dialog .fv-hinweis { font-size: 1rem; }
+  .fv-zu { padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .fv-dialog :is(button, input):focus-visible { outline: 3px solid var(--fv-akzent); outline-offset: 2px; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  // Steht dieser Helfer versehentlich zweimal in der Seite, arbeitet nur der obere
+  var DA = window.gbHelfer = window.gbHelfer || {};
+  if (DA['fediverse']) return;
+  DA['fediverse'] = true;
+
+  /* EINSTELLUNGEN */
+  var CONFIG = {
+    handle: ''   // zum Beispiel '@name@deine-domain.de'. Leer lassen für @index@ und deine Domain
+  };
+
+  /* TEXTE, Deutsch und Englisch. Ausgewählt wird nach der Sprache deiner Ghost-Seite. */
+  var TEXTE = {
+    de: {
+      folgen: 'Im Fediverse folgen',
+      teilen: 'Im Fediverse teilen',
+      frage: 'Wo bist du zu Hause?',
+      beispiel: '@name@mastodon.social',
+      weiter: 'Weiter zu meinem Server',
+      ungueltig: 'Das sieht noch nicht nach einer Adresse aus. Der Name deines Servers reicht schon, zum Beispiel mastodon.social.',
+      oder: 'Oder such in deiner App nach',
+      kopieren: 'Kopieren',
+      kopiert: 'Kopiert',
+      hinweis: 'Dein Browser merkt sich die Eingabe für das nächste Mal. An diese Website wird sie nicht geschickt.',
+      schliessen: 'Schließen'
+    },
+    en: {
+      folgen: 'Follow on the fediverse',
+      teilen: 'Share on the fediverse',
+      frage: 'Where is your home?',
+      beispiel: '@name@mastodon.social',
+      weiter: 'Continue to my server',
+      ungueltig: 'This does not look like an address yet. The name of your server is enough, for example mastodon.social.',
+      oder: 'Or search in your app for',
+      kopieren: 'Copy',
+      kopiert: 'Copied',
+      hinweis: 'Your browser remembers the address for next time. It is not sent to this website.',
+      schliessen: 'Close'
+    }
+  };
+  var TEXT = TEXTE[(document.documentElement.lang || 'en').slice(0, 2)] || TEXTE.en;
+
+  // Überschriften in den Boxen bekommen die Schrift deiner Seitenüberschrift
+  var ersteUeberschrift = document.querySelector('h1');
+  if (ersteUeberschrift) {
+    document.documentElement.style.setProperty('--fv-titelschrift', getComputedStyle(ersteUeberschrift).fontFamily);
+  }
+
+  /* FEDIVERSE-KNOPF
+     Verlinke in Ghost ein Wort oder einen Button mit #fediverse-folgen oder #fediverse-teilen.
+     Das geht im Beitrag, im Menü und im Footer. Der Code macht daraus einen kleinen Dialog,
+     der deine Leserin zu ihrem eigenen Server bringt. */
+
+  var HANDLE = CONFIG.handle || '@index@' + location.hostname.replace(/^www\./, '');
+  var fenster = null;
+
+  document.addEventListener('click', function (ereignis) {
+    var link = ereignis.target.closest && ereignis.target.closest('a[href$="#fediverse-folgen"], a[href$="#fediverse-teilen"]');
+    if (!link) return;
+    ereignis.preventDefault();
+    oeffne(/teilen$/.test(link.getAttribute('href')) ? 'teilen' : 'folgen');
+  });
+
+  // Aus dem Newsletter funktioniert der Link mit deiner vollen Adresse, zum Beispiel https://deine-domain.de/#fediverse-folgen
+  var anker = location.hash.match(/^#fediverse-(folgen|teilen)$/);
+  if (anker) oeffne(anker[1]);
+
+  function gemerkt() { try { return localStorage.getItem('gb-fediverse') || ''; } catch (e) { return ''; } }
+
+  function oeffne(art) {
+    if (fenster) fenster.remove();
+    fenster = element('dialog', 'fv-dialog');
+    fenster.setAttribute('data-gb', '');
+    fenster.setAttribute('aria-labelledby', 'fv-titel');
+    var titel = element('p', 'fv-titel', art === 'teilen' ? TEXT.teilen : TEXT.folgen);
+    var form = element('form');
+    var marke = element('label', '', TEXT.frage);
+    var feld = element('input');
+    var fehler = element('p', 'fv-fehler');
+    var los = element('button', 'fv-knopf', TEXT.weiter);
+    var zu = element('button', 'fv-zu', TEXT.schliessen);
+    titel.id = 'fv-titel';
+    feld.id = 'fv-feld';
+    marke.htmlFor = 'fv-feld';
+    feld.type = 'text';
+    feld.autocomplete = 'off';
+    feld.autocapitalize = 'none';
+    feld.spellcheck = false;
+    feld.placeholder = TEXT.beispiel;
+    feld.value = gemerkt();
+    fehler.setAttribute('role', 'alert');
+    los.type = 'submit';
+    zu.type = 'button';
+    zu.addEventListener('click', function () { fenster.close(); });
+    form.noValidate = true;
+    form.append(marke, feld, fehler, los);
+    form.addEventListener('submit', function (ereignis) {
+      ereignis.preventDefault();
+      var ziel = lies(feld.value);
+      if (!ziel) { fehler.textContent = TEXT.ungueltig; feld.focus(); return; }
+      try { localStorage.setItem('gb-fediverse', feld.value.trim()); } catch (e) { /* privates Fenster */ }
+      gehe(art, ziel);
+    });
+    fenster.append(titel, form);
+    if (art === 'folgen') {
+      var selbst = element('p', 'fv-handle');
+      var kopie = element('button', 'fv-kopie', TEXT.kopieren);
+      kopie.type = 'button';
+      kopie.addEventListener('click', function () {
+        navigator.clipboard.writeText(HANDLE).then(function () { kopie.textContent = TEXT.kopiert; });
+      });
+      selbst.append(TEXT.oder + ' ', element('strong', '', HANDLE), ' ', kopie);
+      fenster.append(selbst);
+    }
+    fenster.append(element('p', 'fv-hinweis', TEXT.hinweis), zu);
+    fenster.addEventListener('click', function (e) { if (e.target === fenster) fenster.close(); });
+    document.body.append(fenster);
+    fenster.showModal();
+    feld.focus();
+  }
+
+  // Versteht @name@server.de, name@server.de, server.de und https://server.de/@name
+  function lies(eingabe) {
+    var text = eingabe.trim().replace(/^https?:\/\//, '');
+    var profil = text.match(/^([^\/]+)\/@([\w.-]+)/);
+    if (profil) return pruefe(profil[2], profil[1]);
+    var teile = text.replace(/\/.*$/, '').replace(/^@/, '').split('@');
+    return teile.length === 2 ? pruefe(teile[0], teile[1]) : pruefe('', teile[0]);
+  }
+  function pruefe(name, server) {
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(server) ? { name: name, server: server.toLowerCase() } : null;
+  }
+
+  function gehe(art, ziel) {
+    var basis = 'https://' + ziel.server;
+    if (art === 'teilen') {
+      var titel = (document.querySelector('h1') || {}).textContent || document.title;
+      var kanonisch = document.querySelector('link[rel="canonical"]');
+      var text = titel.trim() + '\n\n' + (kanonisch ? kanonisch.href : location.href);
+      window.open(basis + '/share?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      fenster.close();
+      return;
+    }
+    var standard = basis + '/authorize_interaction?uri=' + encodeURIComponent(HANDLE.replace(/^@/, ''));
+    if (!ziel.name) { window.open(standard, '_blank', 'noopener'); fenster.close(); return; }
+    // Mit vollem Handle fragt der Code den Server nach der richtigen Adresse (Webfinger)
+    var neu = window.open('', '_blank');
+    if (neu) neu.opener = null;
+    var abbruch = new AbortController();
+    var uhr = setTimeout(function () { abbruch.abort(); }, 4000);
+    fetch(basis + '/.well-known/webfinger?resource=' + encodeURIComponent('acct:' + ziel.name + '@' + ziel.server), { signal: abbruch.signal })
+      .then(function (antwort) { return antwort.json(); })
+      .then(function (daten) {
+        var eintrag = (daten.links || []).filter(function (l) { return l.rel === 'http://ostatus.org/schema/1.0/subscribe'; })[0];
+        var vorlage = eintrag && eintrag.template;
+        return /^https:\/\//.test(vorlage || '') ? vorlage.replace('{uri}', encodeURIComponent(HANDLE.replace(/^@/, ''))) : standard;
+      })
+      .catch(function () { return standard; })
+      .then(function (adresse) {
+        clearTimeout(uhr);
+        if (neu) neu.location.href = adresse; else location.href = adresse;
+        fenster.close();
+      });
+  }
+
+  function element(name, klasse, text) {
+    var neu = document.createElement(name);
+    if (klasse) neu.className = klasse;
+    if (text) neu.textContent = text;
+    return neu;
+  }
+})();
+</script>
+<!-- ENDE Fediverse-Knopf -->
